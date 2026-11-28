@@ -25,6 +25,62 @@ Rules:
 
 Full text: [MEDICORE-implementation-plan.md §3.4](../../MEDICORE-implementation-plan.md).
 
+## Commit messages
+
+Commits must be **meaningful** and **detailed enough** that a reviewer can
+understand what changed and why without reading the full diff.
+
+### Required shape
+
+1. **Subject (first line):** imperative summary, ~72 characters or less.
+   Prefer a type prefix: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`,
+   `style`, `perf`, or `ci`.
+2. **Blank line**, then a **body** that states:
+   - **What** changed (modules, surfaces, APIs, docs)
+   - **Why** (bug, plan phase, design doc, hardening)
+   - **Notable details** when useful (permissions, schema, migrations,
+     breaking behavior, tests added, docs updated)
+
+### Rules
+
+- Never use vague subjects alone: `update`, `fix`, `wip`, `changes`,
+  `misc`, or empty bodies for non-trivial work.
+- One logical change per commit when practical; do not bundle unrelated
+  features.
+- If docs or tests must stay in sync with the code (plan §13), mention
+  that they were updated in the body.
+- Do not commit secrets (`.env`, credentials, tokens).
+- Agents: only create a commit when the user asks; when they do, follow
+  this section and inspect `git status` / `git diff` / recent `git log`
+  before writing the message.
+
+### Examples
+
+```text
+feat(patients): add practice-scoped patient search
+
+Add list + filter API and UI under the patients module so staff can
+find patients only within practices they belong to. Wire TanStack Query
+hooks and BaseTable columns. Update docs/modules/patients workflows and
+permissions; add Playwright happy-path search scenario.
+```
+
+```text
+fix(demographics): block submit when required fields are empty
+
+Draft demographic requests could reach FOR_APPROVAL with missing
+required fields because client-only checks were skipped on retry.
+Enforce the same Zod schema on the API and surface field errors in the
+form. Add regression test for empty submit after retry.
+```
+
+```text
+docs(ai): document staging-first branching and commit standards
+
+Align development-workflow with GitHub protection and require detailed
+commit bodies so agents and humans leave a clear change history.
+```
+
 ## Agent workflow
 
 1. Read `AGENTS.md` and [`docs/README.md`](../README.md).
@@ -33,7 +89,8 @@ Full text: [MEDICORE-implementation-plan.md §3.4](../../MEDICORE-implementation
    then code.
 3. **Phased module work:** follow the implementation plan and maintain
    `docs/modules/<module>/`.
-4. Do not start duplicate dev servers if one is already running locally.
+4. When committing (only if the user asks), follow **Commit messages** above.
+5. Do not start duplicate dev servers if one is already running locally.
 
 ## Local commands
 

@@ -431,12 +431,17 @@ MEDICORE uses two long-lived branches, each mapped to an environment:
 3. **No parallel production paths.** Do not cherry-pick or fast-forward
    `main` from commits that are not on `staging`. Production must
    always reflect code that was integrated and verified on `staging`.
-4. **Protect branches.** Use repository settings and
-   `bitbucket-pipelines.yml` (and `scripts/ci/` checks) so `main` accepts
-   merges only from `staging`, and so required checks run on `staging`
-   before promotion.
+4. **Protect branches.** Use repository settings and GitHub checks
+   (`.github/workflows/protect-main.yml`, and `scripts/ci/` as added) so
+   `main` accepts merges only from `staging`, and so required checks run
+   on `staging` before promotion.
 5. **Document in repo.** Record this workflow in `docs/ai/development-workflow.md`
    and enforce it in pull-request review.
+6. **Meaningful commits.** Every commit must have a clear subject and a
+   body that explains what changed and why (modules affected, notable
+   behavior, docs/tests updated). Vague messages such as `update`,
+   `fix`, or `wip` are not acceptable for non-trivial work. Full
+   conventions live in `docs/ai/development-workflow.md`.
 
 Emergency fixes follow the same rule: land on `staging`, verify, then
 promote `staging` → `main`.

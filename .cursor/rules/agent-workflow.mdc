@@ -19,3 +19,7 @@ For non-trivial features, follow `.cursor/skills/design-doc/SKILL.md` (mirror un
 - Then implementation plan, then code
 
 Quick clear tasks may skip a written design. Still match existing patterns and avoid new dependencies without checking `package.json`.
+
+When the user asks for a commit, follow `docs/ai/development-workflow.md`:
+imperative subject plus a body that covers what changed, why, and notable
+details. Never use vague messages like `update`, `fix`, or `wip`.
