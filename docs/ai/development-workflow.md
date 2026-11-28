@@ -23,7 +23,7 @@ Rules:
 4. Emergency fixes still land on `staging`, verify, then promote `staging` → `main`.
 5. Enforcement: GitHub branch protection (no direct pushes to `main` / `staging` where possible) plus [`.github/workflows/protect-main.yml`](../../.github/workflows/protect-main.yml) which fails any PR to `main` whose head is not `staging`.
 
-Full text: [MEDICORE-implementation-plan.md §3.4](../../MEDICORE-implementation-plan.md).
+Branching detail (historical): [archive/MEDICORE-implementation-plan.md §3.4](../archive/MEDICORE-implementation-plan.md).
 
 ## Commit messages
 
@@ -87,8 +87,9 @@ commit bodies so agents and humans leave a clear change history.
 2. **Project-sized or ambiguous work:** use `.cursor/skills/design-doc/SKILL.md` —
    write `docs/design/YYYY-MM-DD-<topic>-design.md`, get user approval, then plan,
    then code.
-3. **Phased module work:** follow the implementation plan and maintain
-   `docs/modules/<module>/`.
+3. **Module or polish work:** read `docs/modules/<module>/module.md` and
+   [`development-roadmap.md`](../development-roadmap.md); update module docs in the same change.
+   Do not use `docs/archive/MEDICORE-implementation-plan.md` for planning.
 4. When committing (only if the user asks), follow **Commit messages** above.
 5. Do not start duplicate dev servers if one is already running locally.
 

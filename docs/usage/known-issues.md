@@ -9,9 +9,9 @@ timestamp: 2026-11-28
 
 | Issue | Workaround |
 | --- | --- |
-| Invitation email not sent | Copy the dev **accept token** from the toast on the Staff page after inviting. |
+| Invitation email not sent | Copy the dev **accept token** from the toast. **Resend** issues a new token. |
 | Email verification stubbed | Accounts are marked verified on register; no inbox step. |
-| Select a practice | Patient and approval flows need the **practice switcher** in the header. |
+| Select a practice | Patient, audit, and approval flows need the **practice switcher** in the header. |
 | Approvals nav | Visible only to users with a **doctor profile**. |
 | ICD-10 official codes | Run `npm run db:seed-icd10` for sample WHO rows. |
 | Patient portal link | Not implemented yet. |

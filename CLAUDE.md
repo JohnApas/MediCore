@@ -4,7 +4,7 @@ Guidance for Claude Code when working in MEDICORE.
 
 Keep this file aligned with [`AGENTS.md`](AGENTS.md) for commands, patterns,
 constraints, and workflow. Deep domain content lives in
-[`MEDICORE-implementation-plan.md`](MEDICORE-implementation-plan.md) and
+[`docs/development-roadmap.md`](docs/development-roadmap.md) and
 [`docs/`](docs/) — link here, do not duplicate entire sections.
 
 ## Project overview
@@ -40,8 +40,8 @@ For non-trivial features outside a quick task, use
 5. **No product code until the user approves**
 6. Implementation plan, then code
 
-Phased work already specified in **MEDICORE-implementation-plan.md** follows
-that plan; use design-doc when the request goes beyond it.
+Open engineering work is tracked in **`docs/development-roadmap.md`**; use
+design-doc when the request goes beyond that roadmap or MVP boundary.
 
 ## Documentation and testing
 
@@ -50,8 +50,11 @@ API → `docs/api/` + module `api.md`). MediCore mapping of the digits playbook:
 [`docs/ai/playbook-adoption.md`](docs/ai/playbook-adoption.md).
 
 Before changing a module, read `docs/modules/<module>/` when present and the
-relevant plan sections. After changes, update module docs, changelog, and test
-specs per plan §13.
+relevant `module.md`. After changes, update module docs and usage guides per
+[`docs/ai/documentation-rules.md`](docs/ai/documentation-rules.md).
+
+Do **not** use `docs/archive/MEDICORE-implementation-plan.md` for planning; deferred
+blueprint items are in [`docs/not-yet-done.md`](docs/not-yet-done.md).
 
 ## Constraints
 

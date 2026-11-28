@@ -13,6 +13,10 @@ import {
   versionRowToSnapshot,
   type DemographicSnapshot,
 } from "../lib/demographics.js";
+import {
+  canEditDemographicDraft,
+  canSubmitDemographicDraft,
+} from "../lib/demographic-policy.js";
 import { ApiError } from "../lib/errors.js";
 import {
   assertPracticeAccess,
@@ -209,7 +213,7 @@ export function demographicsRoutes() {
     if (!request || request.practiceId !== body.practiceId) {
       throw new ApiError(404, "Request not found", "not_found");
     }
-    if (request.status !== "draft") {
+    if (!canEditDemographicDraft(request.status)) {
       throw new ApiError(400, "Only draft requests can be edited", "invalid_status");
     }
     if (request.submittedByUserId !== userId) {
@@ -300,7 +304,7 @@ export function demographicsRoutes() {
     if (request.submittedByUserId !== userId && !access.asDoctor) {
       throw new ApiError(403, "Forbidden", "forbidden");
     }
-    if (request.status !== "draft") {
+    if (!canSubmitDemographicDraft(request.status)) {
       throw new ApiError(400, "Only draft requests can be submitted", "invalid_status");
     }
 

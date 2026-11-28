@@ -8,10 +8,10 @@ alwaysApply: true
 Before changing behavior you do not already understand:
 
 1. Read root `AGENTS.md` / `CLAUDE.md` (**Documentation-first** section).
-2. Check `docs/README.md`; for UI tasks also `docs/usage/README.md`, `00-access.md`,
-   and `known-issues.md`.
-3. For `api/` work, read `api/AGENTS.md` and `docs/modules/<module>/api.md`.
-4. If the feature folder has `AGENTS.md`, read it before editing that module.
+2. Check `docs/README.md` and [`docs/development-roadmap.md`](docs/development-roadmap.md) when extending or polishing; do **not** consult `docs/archive/MEDICORE-implementation-plan.md`.
+3. For UI tasks also `docs/usage/README.md`, `00-access.md`, and `known-issues.md`.
+4. For `api/` work, read `api/AGENTS.md` and `docs/modules/<module>/module.md`.
+5. If the feature folder has `AGENTS.md`, read it before editing that module.
 
 For non-trivial features, follow `.cursor/skills/design-doc/SKILL.md` (mirror under `.claude/skills/`):
 

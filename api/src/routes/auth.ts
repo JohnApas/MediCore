@@ -7,6 +7,7 @@ import * as schema from "../db/schema.js";
 import { writeAudit } from "../lib/audit.js";
 import { ApiError } from "../lib/errors.js";
 import { hashPassword, verifyPassword } from "../lib/password.js";
+import { assertWithinRateLimit } from "../lib/rate-limit.js";
 import { listAccessiblePracticeIds } from "../lib/permissions.js";
 import {
   SESSION_COOKIE,
@@ -117,6 +118,7 @@ export function authRoutes() {
     const body = c.req.valid("json");
     const db = c.get("db");
     const env = c.get("env");
+    assertWithinRateLimit(`login:${body.email}`, 20, 15 * 60 * 1000);
 
     const rows = await db
       .select({

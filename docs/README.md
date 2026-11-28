@@ -9,10 +9,14 @@ they do not already understand.
 ## Read order
 
 1. Root [`AGENTS.md`](../AGENTS.md) or [`CLAUDE.md`](../CLAUDE.md)
-2. [`MEDICORE-implementation-plan.md`](../MEDICORE-implementation-plan.md) for phase scope
-3. This index → the folder that matches your task
-4. [`docs/modules/<module>/`](modules/) when editing that module
-5. [`docs/design/`](design/) only for **approved** project-sized specs
+2. [`development-roadmap.md`](development-roadmap.md) for open work and pilot gates (polish or extend)
+3. [`not-yet-done.md`](not-yet-done.md) only when revisiting old blueprint backlog — not for daily agent pre-read
+4. This index → the folder that matches your task
+5. [`docs/modules/<module>/`](modules/) when editing that module
+6. [`docs/design/`](design/) only for **approved** project-sized specs
+
+**Ignore for planning:** `docs/archive/MEDICORE-implementation-plan.md` and root
+`MEDICORE-implementation-plan.md` stub — agents use modules, roadmap, and decisions instead.
 
 ## Folders
 
@@ -27,7 +31,9 @@ they do not already understand.
 | [`ai/`](ai/) | Agent workflow, branching, documentation rules |
 | [`decisions/`](decisions/) | Architecture decision records |
 | [`incidents/`](incidents/) | Dated incident notes (create when needed) |
-| [`archive/`](archive/) | Retired docs — keep, do not maintain |
+| [`archive/`](archive/) | Retired docs (incl. original implementation plan) — keep, do not maintain |
+| [`development-roadmap.md`](development-roadmap.md) | Active execution plan after MVP feature baseline |
+| [`not-yet-done.md`](not-yet-done.md) | Backlog snapshot from archived blueprint (future work) |
 
 ## Index
 
@@ -35,14 +41,16 @@ they do not already understand.
 
 | Doc | Covers | Status |
 | --- | --- | --- |
-| [system-overview.md](architecture/system-overview.md) | Logical FE/API/DB split; **normative package layout:** [plan §3.5](../MEDICORE-implementation-plan.md#35-repository-layout-separate-frontend-and-backend-packages) | Implemented (transitional: root FE + `api/`) |
+| [system-overview.md](architecture/system-overview.md) | Logical FE/API/DB split; package layout notes | Implemented (transitional: root FE + `api/`) |
+| [security-baseline.md](architecture/security-baseline.md) | Pre-pilot security controls vs gaps | Active |
+| [development-roadmap.md](development-roadmap.md) | Pilot, stubs, CI, post-MVP boundary | Active |
 
 ### ai/
 
 | Doc | Covers | Status |
 | --- | --- | --- |
 | [development-workflow.md](ai/development-workflow.md) | Git, staging, agent gates | Active |
-| [documentation-rules.md](ai/documentation-rules.md) | Module docs + definition of done | Summary → plan §13 |
+| [documentation-rules.md](ai/documentation-rules.md) | Module docs + definition of done | Active |
 | [playbook-adoption.md](ai/playbook-adoption.md) | digits playbook → MediCore paths | Active |
 
 ### usage/
@@ -56,6 +64,7 @@ they do not already understand.
 | [patients/patients.md](usage/patients/patients.md) | Patients | Active |
 | [demographics/demographics.md](usage/demographics/demographics.md) | Demographics approval | Active |
 | [icd10/icd10.md](usage/icd10/icd10.md) | ICD-10 | Active |
+| [audit/audit.md](usage/audit/audit.md) | Audit logs | Active |
 | [_module-guide.template.md](usage/_module-guide.template.md) | Copy for new screen-area guides | Template |
 | Module workflows (see [usage README](usage/README.md)) | Per-screen browser steps | Active |
 
@@ -63,23 +72,23 @@ they do not already understand.
 
 | Module folder | Phase (plan) | Status |
 | --- | --- | --- |
-| [authentication/](modules/authentication/) | Phase 0–1 | Implemented (baseline) |
-| [practices/](modules/practices/) | Phase 1 | Implemented (baseline) |
-| [staff/](modules/staff/) | Phase 1 | Implemented (baseline) |
-| [patients/](modules/patients/) | Phase 2 | Implemented (baseline) |
-| [demographics/](modules/demographics/) | Phase 3 | Implemented (baseline) |
-| [icd10/](modules/icd10/) | Phase 4 | Implemented (baseline) |
-| [medical-history/](modules/medical-history/) | Phase 5 | Not started |
-| [clinical-records/](modules/clinical-records/) | Phase 5–6 | Not started |
-| [audit/](modules/audit/) | Cross-cutting | Not started |
+| Module folders under [modules/](modules/) | MVP modules | Each has **`module.md`** only |
 
-See [modules/README.md](modules/README.md) and plan §13.3 for the `module.md` template.
+See [modules/README.md](modules/README.md) and [documentation-rules.md](ai/documentation-rules.md).
 
 ### dev/
 
 | Doc | Covers | Status |
 | --- | --- | --- |
-| [testing.md](dev/testing.md) | typecheck, `npm run smoke` | Active |
+| [testing.md](dev/testing.md) | typecheck, smoke, `test:api` | Active |
+| [pilot-readiness.md](dev/pilot-readiness.md) | Phase 7 pilot gates | Active |
+
+### decisions/
+
+| Doc | Covers | Status |
+| --- | --- | --- |
+| [2026-11-28-business-rules-baseline.md](decisions/2026-11-28-business-rules-baseline.md) | Plan §8 defaults | Accepted |
+| [2026-11-28-mvp-delivery-decisions.md](decisions/2026-11-28-mvp-delivery-decisions.md) | Plan §11–§12 MVP scope | Accepted |
 
 ### design/
 
