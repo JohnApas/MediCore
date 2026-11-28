@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BRAND } from "@/utilities/constants/brand";
@@ -38,17 +39,17 @@ export function LandingNav() {
           ))}
         </ul>
         <div className="ml-auto flex items-center gap-4">
-          <a
-            href="#login"
+          <Link
+            to="/login"
             className="text-[0.9375rem] font-medium text-medicore-navy hover:text-medicore-teal"
           >
             Log in
-          </a>
+          </Link>
           <Button asChild>
-            <a href="#get-started">
+            <Link to="/register">
               Get started
               <ArrowRight className="size-4" />
-            </a>
+            </Link>
           </Button>
         </div>
       </nav>

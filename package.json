@@ -6,11 +6,20 @@
   "engines": {
     "node": ">=20.0.0"
   },
+  "workspaces": [
+    "api"
+  ],
   "scripts": {
     "dev": "vite",
+    "dev:api": "npm run dev -w @medicore/api",
     "build": "tsc --noEmit && vite build",
+    "build:api": "npm run typecheck -w @medicore/api",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && npm run typecheck -w @medicore/api",
+    "db:push": "npm run db:push -w @medicore/api",
+    "db:migrate": "npm run db:migrate -w @medicore/api",
+    "db:seed-icd10": "npm run db:seed-icd10 -w @medicore/api",
+    "smoke": "node scripts/smoke-phases-1-4.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.0.1",
@@ -24,6 +33,7 @@
     "lucide-react": "^0.511.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "react-router-dom": "^7.6.2",
     "react-hook-form": "^7.57.0",
     "tailwind-merge": "^3.3.0",
     "zod": "^3.25.56",

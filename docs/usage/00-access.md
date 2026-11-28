@@ -1,45 +1,60 @@
----
-title: Accessing MEDICORE locally
-description: Dev server, landing page, global UI conventions
-resource: http://localhost:5173/
----
+# Local access (Phase 1–4 baseline)
 
-# Accessing MEDICORE locally
+**Last updated:** 2026-11-28  
+**timestamp:** 2026-11-28
+**Status:** Active
 
-Read this before module usage guides or Playwright-driven flows.
+Index of all browser guides: [README.md](README.md).
 
-## Pre-flight
+## Prerequisites
 
-1. **Node:** v20+ (Node 22 recommended if Homebrew `node` fails with `simdjson`).
-2. **Dependencies:** `npm install` in repo root.
-3. **Frontend:** `npm run dev` → [http://localhost:5173/](http://localhost:5173/)
-4. **Backend:** Not in repo yet — API workflows are **Planned**.
+- Node.js 20+
+- Docker (for PostgreSQL on port **5433**)
 
-Do not start a second `npm run dev` if Vite is already running in the IDE terminal.
+## First-time setup
 
-## Ground rule for usage docs
+```bash
+npm install
+cp .env.example api/.env   # adjust if needed
+docker compose up -d
+npm run db:push
+```
 
-Drive the product through the **browser** like a user unless explicitly asked to
-use API or database tools.
+## Run
 
-## What exists today
+Use two terminals:
 
-| Area | Route / entry | Notes |
-| --- | --- | --- |
-| Marketing landing | `/` | Nav, hero, features, footer |
-| Auth / app shell | — | Planned (Phase 0–1) |
+```bash
+npm run dev:api   # http://localhost:3000
+npm run dev       # http://localhost:5173 — proxies /api to the API
+```
 
-Logo asset: `/medicore-logo.png` in `public/`.
+## Smoke flow
 
-## Global UI conventions (frontend)
+Full **login / register** steps, account types, and error cases:
+[`docs/modules/authentication/workflows.md`](../modules/authentication/workflows.md).
 
-- **Composition:** atoms → molecules → organisms; primitives in `components/ui/`
-- **Actions:** shadcn `Button` variants (teal primary)
-- **Tables:** `BaseTable` (TanStack Table) for dense lists when modules exist
-- **Colors:** MEDICORE palette only — no extra semantic grays/greens outside tokens
-- **Motion:** Framer Motion on marketing sections; keep clinical views restrained
+Short checklist:
 
-## Login
+1. Open http://localhost:5173/register — create a **doctor** account (license required).
+2. Sign in → **Practices** → create a practice.
+3. **Staff** → invite a secretary email; copy the dev token from the **toast** (bottom-right).
+4. Register a **staff** account with that email → `/app/invite/accept` → paste token.
+5. Switch practice in the header → **Patients** → register a patient; review duplicate warnings.
+6. **Edit demographics** on a patient → save draft → submit for approval; as doctor, open **Approvals** and approve.
+7. Run `npm run db:seed-icd10` then open **ICD-10** to search; doctors can add custom codes.
 
-**Planned.** When auth ships, update this section with local test accounts
-(synthetic only — never production credentials).
+## Automated API smoke
+
+With API on port 3000 and database up:
+
+```bash
+npm run smoke
+```
+
+See [`docs/dev/testing.md`](../dev/testing.md).
+
+## Notes
+
+- Email verification and outbound invitation email are **stubbed** (accounts mark verified on register; invite token shown in dev alert).
+- PostgreSQL defaults to `localhost:5433` so a local Postgres on 5432 does not conflict.

@@ -1,0 +1,14 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: medicore
+      POSTGRES_PASSWORD: medicore_dev
+      POSTGRES_DB: medicore
+    ports:
+      - "5433:5432"
+    volumes:
+      - medicore_pg_data:/var/lib/postgresql/data
+
+volumes:
+  medicore_pg_data:
