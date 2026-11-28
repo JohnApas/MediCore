@@ -31,6 +31,22 @@ export function PatientDetailPage() {
       apiRequest<PatientDetail>(`/api/v1/patients/${patientId}?practiceId=${practiceId}`),
   });
 
+  const activity = useQuery({
+    queryKey: ["patient-audit", patientId, practiceId],
+    enabled: Boolean(patientId && practiceId),
+    queryFn: () =>
+      apiRequest<{
+        entries: Array<{
+          id: string;
+          action: string;
+          entityType: string;
+          occurredAt: string;
+          reason: string | null;
+        }>;
+        scope: string;
+      }>(`/api/v1/audit-logs?practiceId=${practiceId}&patientId=${patientId}&limit=20`),
+  });
+
   const endRelationship = useMutation({
     mutationFn: (relationshipId: string) =>
       apiRequest(`/api/v1/doctor-patient-relationships/${relationshipId}/end`, {
@@ -123,6 +139,28 @@ export function PatientDetailPage() {
             ))}
             {(requestsData?.requests.length ?? 0) === 0 && (
               <p className="text-muted-foreground">No change requests yet.</p>
+            )}
+          </ul>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Activity</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {activity.isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
+          <ul className="space-y-2 text-sm">
+            {(activity.data?.entries ?? []).map((entry) => (
+              <li key={entry.id} className="flex justify-between gap-3 border-b border-border pb-2 last:border-0">
+                <span>
+                  {entry.action} · {entry.entityType.replaceAll("_", " ")}
+                </span>
+                <span className="text-muted-foreground">{entry.occurredAt.slice(0, 16).replace("T", " ")}</span>
+              </li>
+            ))}
+            {!activity.isLoading && (activity.data?.entries.length ?? 0) === 0 && (
+              <p className="text-muted-foreground">No activity recorded for this patient in your scope.</p>
             )}
           </ul>
         </CardContent>

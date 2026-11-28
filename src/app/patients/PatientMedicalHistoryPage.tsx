@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useMe } from "@/hooks/use-me";
 import { usePracticeStore } from "@/stores/practice-store";
-import type { MedicalHistoryItem, MedicalHistoryType } from "@/types/medical-history";
+import type { MedicalHistoryChangeLog, MedicalHistoryItem, MedicalHistoryType } from "@/types/medical-history";
 import { ApiClientError, apiRequest } from "@/utilities/api-client";
 
 const SECTIONS: { type: MedicalHistoryType; label: string }[] = [
@@ -36,6 +36,33 @@ function itemSummary(item: MedicalHistoryItem): string {
   return c.title || c.notes || "—";
 }
 
+function HistoryTimeline({ historyId, practiceId }: { historyId: string; practiceId: string }) {
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["medical-history-log", historyId, practiceId],
+    queryFn: () =>
+      apiRequest<{ history: MedicalHistoryChangeLog[] }>(
+        `/api/v1/medical-history/${historyId}/history?practiceId=${practiceId}`,
+      ),
+  });
+
+  if (isLoading) return <p className="mt-2 text-xs text-muted-foreground">Loading timeline…</p>;
+  if (isError) return <p className="mt-2 text-xs text-medicore-blue">Could not load timeline.</p>;
+
+  const rows = data?.history ?? [];
+  if (rows.length === 0) return <p className="mt-2 text-xs text-muted-foreground">No recorded changes.</p>;
+
+  return (
+    <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
+      {rows.map((row) => (
+        <li key={row.id}>
+          {row.action} · {row.changedAt.slice(0, 16).replace("T", " ")}
+          {row.reason ? ` · ${row.reason}` : ""}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function PatientMedicalHistoryPage() {
   const { patientId = "" } = useParams();
   const practiceId = usePracticeStore((s) => s.activePracticeId);
@@ -47,6 +74,7 @@ export function PatientMedicalHistoryPage() {
   const [notes, setNotes] = useState("");
   const [title, setTitle] = useState("");
   const [substance, setSubstance] = useState("");
+  const [openTimelineId, setOpenTimelineId] = useState<string | null>(null);
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["medical-history", patientId, practiceId],
@@ -159,18 +187,32 @@ export function PatientMedicalHistoryPage() {
                     <div>
                       <p>{itemSummary(item)}</p>
                       <p className="text-xs text-muted-foreground">
-                        Source: {item.content.source ?? "clinician"} · updated {item.updatedAt.slice(0, 10)}
+                        Source: {item.content.source ?? "clinician"} · recorded {item.recordedAt.slice(0, 10)} ·
+                        updated {item.updatedAt.slice(0, 10)}
                       </p>
+                      {openTimelineId === item.id && practiceId && (
+                        <HistoryTimeline historyId={item.id} practiceId={practiceId} />
+                      )}
                     </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      disabled={archiveItem.isPending}
-                      onClick={() => archiveItem.mutate(item.id)}
-                    >
-                      Archive
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setOpenTimelineId(openTimelineId === item.id ? null : item.id)}
+                      >
+                        Timeline
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        disabled={archiveItem.isPending}
+                        onClick={() => archiveItem.mutate(item.id)}
+                      >
+                        Archive
+                      </Button>
+                    </div>
                   </li>
                 ))}
                 {sectionItems.length === 0 && (

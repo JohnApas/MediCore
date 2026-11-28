@@ -67,8 +67,8 @@ All under `/api/v1`. See `docs/api/README.md`.
 ## Agent workflow (user expectation)
 
 1. Read `AGENTS.md` → `docs/README.md` → relevant `docs/modules/<module>/` before behavior changes.
-2. In-plan phases: follow `MEDICORE-implementation-plan.md` (no separate design doc).
-3. Update module docs **in the same change** as code (plan §13).
+2. Open work: follow `docs/development-roadmap.md` (archived plan for reference only).
+3. Update module docs **in the same change** as code (`docs/ai/documentation-rules.md`).
 
 ## Smoke
 

@@ -28,10 +28,15 @@
 | GET/PATCH | `/practices/:practiceId` | Practice detail / settings |
 | GET | `/practices/:practiceId/doctors` | Active doctors (link patient UI) |
 | GET | `/practices/:practiceId/staff` | Staff directory |
+| GET | `/practices/:practiceId/invitations` | Open invitations (doctor) |
 | POST | `/practices/:practiceId/invitations` | Invite staff |
-| POST | `/invitations/accept` | Accept invite token |
+| POST | `/practices/:practiceId/invitations/:id/resend` | Reset expiry |
+| GET | `/invitations/mine` | Pending invites for signed-in email |
+| POST | `/invitations/:id/accept` | Accept in-app |
+| POST | `/invitations/:id/decline` | Decline in-app |
+| POST | `/invitations/accept` | Accept invite token (legacy) |
 | PATCH | `/staff-memberships/:id` | Role/status changes (audited) |
-| GET/POST | `/practices/:practiceId/patients` | Directory / register |
+| GET/POST | `/practices/:practiceId/patients` | Directory (`q`, `status`, `recent=1`, `limit`, `offset`) / register |
 | GET | `/practices/:practiceId/patients/duplicate-candidates` | Duplicate review |
 | GET | `/patients/:patientId?practiceId=` | Overview (practice-scoped) |
 | POST | `/doctor-patient-relationships` | Link doctor + patient |
@@ -46,7 +51,8 @@
 | GET | `/medical-history/:id/history` | History item change log |
 | GET/POST | `/patients/:id/clinical-records`, `GET/PATCH /clinical-records/:id` | Doctor-only encounters |
 | POST | `/clinical-records/:id/sign`, `/clinical-records/:id/amendments` | Sign / amend |
+| GET | `/audit-logs?practiceId=` | Permission-scoped audit search (plan §7) |
 
-Authorization is enforced on every practice-scoped route via membership and doctor-patient relationship checks. Medical history and clinical records additionally require an active doctor–patient relationship (`doctor_only`).
+Authorization is enforced on every practice-scoped route via membership and doctor-patient relationship checks. Medical history and clinical records additionally require an active doctor–patient relationship (`doctor_only`). Audit search scope: doctors see the practice log; staff see only their own actions.
 
 Code: `api/src/`.

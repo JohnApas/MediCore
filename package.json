@@ -19,7 +19,10 @@
     "db:push": "npm run db:push -w @medicore/api",
     "db:migrate": "npm run db:migrate -w @medicore/api",
     "db:seed-icd10": "npm run db:seed-icd10 -w @medicore/api",
-    "smoke": "node scripts/smoke-phases-1-4.mjs"
+    "smoke": "node scripts/smoke-phases-1-4.mjs",
+    "smoke:security": "node scripts/smoke-phase7-security.mjs",
+    "smoke:negatives": "node scripts/smoke-plan10-negatives.mjs",
+    "test:api": "npm run test -w @medicore/api"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.0.1",

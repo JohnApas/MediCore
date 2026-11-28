@@ -32,14 +32,14 @@ npm run dev       # http://localhost:5173 — proxies /api to the API
 ## Smoke flow
 
 Full **login / register** steps, account types, and error cases:
-[`docs/modules/authentication/workflows.md`](../modules/authentication/workflows.md).
+[`docs/modules/authentication/module.md`](../modules/authentication/module.md).
 
 Short checklist:
 
 1. Open http://localhost:5173/register — create a **doctor** account (license required).
 2. Sign in → **Practices** → create a practice.
-3. **Staff** → invite a secretary email; copy the dev token from the **toast** (bottom-right).
-4. Register a **staff** account with that email → `/app/invite/accept` → paste token.
+3. **Staff** → invite a secretary by the email they will use to register.
+4. Register a **staff** account with that email → sidebar **Invitations** → **Accept**.
 5. Switch practice in the header → **Patients** → register a patient; review duplicate warnings.
 6. **Edit demographics** on a patient → save draft → submit for approval; as doctor, open **Approvals** and approve.
 7. Run `npm run db:seed-icd10` then open **ICD-10** to search; doctors can add custom codes.

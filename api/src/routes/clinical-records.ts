@@ -9,6 +9,10 @@ import {
   replaceClinicalDiagnoses,
   type DiagnosisInput,
 } from "../lib/clinical-records.js";
+import {
+  canAmendClinicalRecord,
+  canMutateClinicalDraft,
+} from "../lib/clinical-record-policy.js";
 import { ApiError } from "../lib/errors.js";
 import { assertDoctorOnlyPatientAccess } from "../lib/permissions.js";
 import type { AuthBindings } from "../middleware/auth.js";
@@ -230,10 +234,15 @@ export function clinicalRecordsRoutes() {
       existing.patientId,
     );
 
-    if (existing.status !== "draft") {
+    const patchAllowed = canMutateClinicalDraft(
+      existing.status,
+      existing.doctorId,
+      access.doctorProfileId,
+    );
+    if (patchAllowed === "invalid_state") {
       throw new ApiError(400, "Only draft records can be edited", "invalid_state");
     }
-    if (existing.doctorId !== access.doctorProfileId) {
+    if (patchAllowed === "forbidden_author") {
       throw new ApiError(403, "Only the authoring doctor may edit this draft", "forbidden");
     }
 
@@ -300,10 +309,15 @@ export function clinicalRecordsRoutes() {
       existing.patientId,
     );
 
-    if (existing.status !== "draft") {
+    const signAllowed = canMutateClinicalDraft(
+      existing.status,
+      existing.doctorId,
+      access.doctorProfileId,
+    );
+    if (signAllowed === "invalid_state") {
       throw new ApiError(400, "Only draft records can be signed", "invalid_state");
     }
-    if (existing.doctorId !== access.doctorProfileId) {
+    if (signAllowed === "forbidden_author") {
       throw new ApiError(403, "Only the authoring doctor may sign this record", "forbidden");
     }
 
@@ -360,7 +374,7 @@ export function clinicalRecordsRoutes() {
 
     await assertDoctorOnlyPatientAccess(db, userId, body.practiceId, existing.patientId);
 
-    if (existing.status !== "signed" && existing.status !== "amended") {
+    if (!canAmendClinicalRecord(existing.status)) {
       throw new ApiError(400, "Only signed records can be amended", "invalid_state");
     }
 

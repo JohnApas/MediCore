@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import * as schema from "../db/schema.js";
 import { writeAudit } from "../lib/audit.js";
+import { canPatchIcd10Description, icd10StatusChangeAction } from "../lib/icd10-policy.js";
 import { ApiError } from "../lib/errors.js";
 import { assertDoctorProfileForUser, assertPracticeAccess } from "../lib/permissions.js";
 import type { AuthBindings } from "../middleware/auth.js";
@@ -146,7 +147,7 @@ export function icd10Routes() {
       throw new ApiError(404, "Code not found", "not_found");
     }
 
-    if (!before.isCustom && body.description) {
+    if (!canPatchIcd10Description(before.isCustom, body.description !== undefined)) {
       throw new ApiError(
         403,
         "Official catalogue entries cannot be edited; add a local custom code instead",
@@ -155,14 +156,7 @@ export function icd10Routes() {
     }
 
     const status = body.status ?? before.status;
-    const action =
-      status !== before.status
-        ? status === "active"
-          ? "reactivated"
-          : status === "inactive"
-            ? "deactivated"
-            : "retired"
-        : "updated";
+    const action = icd10StatusChangeAction(before.status, status);
 
     const updated = await db.transaction(async (tx) => {
       const [code] = await tx

@@ -1,4 +1,5 @@
 import { Link, Outlet, useNavigate } from "react-router-dom";
+import { FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LogOut, Menu, Stethoscope, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -78,12 +79,28 @@ export function AppShell() {
               Approvals
             </Link>
           )}
+          {!isDoctor && (
+            <Link
+              to="/app/invitations"
+              className={navLinkClass}
+              onClick={() => useUiStore.getState().setMobileNavOpen(false)}
+            >
+              Invitations
+            </Link>
+          )}
           <Link
             to="/app/icd10"
             className={navLinkClass}
             onClick={() => useUiStore.getState().setMobileNavOpen(false)}
           >
             ICD-10
+          </Link>
+          <Link
+            to="/app/audit"
+            className={navLinkClass}
+            onClick={() => useUiStore.getState().setMobileNavOpen(false)}
+          >
+            Audit
           </Link>
           <Link
             to="/app/settings"
@@ -111,6 +128,26 @@ export function AppShell() {
               {displayName}
             </div>
           </div>
+
+          <form
+            className="hidden min-w-0 flex-1 md:block"
+            onSubmit={(event: FormEvent<HTMLFormElement>) => {
+              event.preventDefault();
+              const value = new FormData(event.currentTarget).get("q");
+              const query = typeof value === "string" ? value.trim() : "";
+              navigate(query ? `/app/patients?q=${encodeURIComponent(query)}` : "/app/patients");
+            }}
+          >
+            <label className="sr-only" htmlFor="global-patient-search">
+              Search patients
+            </label>
+            <input
+              id="global-patient-search"
+              name="q"
+              placeholder="Search patients"
+              className="h-9 w-full max-w-xs rounded-md border border-border bg-background px-3 text-sm"
+            />
+          </form>
 
           <div className="flex items-center gap-3">
             <label className="sr-only" htmlFor="practice-switcher">

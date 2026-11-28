@@ -7,6 +7,7 @@ import { loadEnv } from "./env.js";
 import { jsonError } from "./lib/errors.js";
 import type { AuthBindings } from "./middleware/auth.js";
 import { approvalsRoutes } from "./routes/approvals.js";
+import { auditLogsRoutes } from "./routes/audit.js";
 import { authRoutes } from "./routes/auth.js";
 import { clinicalRecordsRoutes } from "./routes/clinical-records.js";
 import { demographicsRoutes } from "./routes/demographics.js";
@@ -52,6 +53,7 @@ v1.route("/", approvalsRoutes());
 v1.route("/", icd10Routes());
 v1.route("/", medicalHistoryRoutes());
 v1.route("/", clinicalRecordsRoutes());
+v1.route("/", auditLogsRoutes());
 
 app.route("/api/v1", v1);
 

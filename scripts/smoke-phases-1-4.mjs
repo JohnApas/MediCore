@@ -105,8 +105,6 @@ async function main() {
     json: { email: staffEmail, intendedRole: "secretary" },
     expectStatus: 201,
   });
-  const acceptToken = data(invite).acceptToken;
-  if (!acceptToken) throw new Error("Missing dev acceptToken from invitation");
   ok("invite staff");
 
   cookies.clear();
@@ -122,10 +120,10 @@ async function main() {
   });
   ok("register staff");
 
-  await api("POST", "/api/v1/invitations/accept", {
-    json: { token: acceptToken },
-    expectStatus: 200,
-  });
+  const mine = await api("GET", "/api/v1/invitations/mine");
+  const pending = data(mine).invitations.find((row) => row.practiceId === practiceId);
+  if (!pending?.id) throw new Error("Staff should see pending invitation in app");
+  await api("POST", `/api/v1/invitations/${pending.id}/accept`, { expectStatus: 200 });
   ok("accept invitation");
 
   const patient = await api("POST", `/api/v1/practices/${practiceId}/patients`, {
