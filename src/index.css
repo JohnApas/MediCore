@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: "Inter", system-ui, sans-serif;
+  --color-medicore-teal: #36746e;
+  --color-medicore-cyan: #418faf;
+  --color-medicore-blue: #3762e3;
+  --color-medicore-navy: #101729;
+  --color-medicore-white: #f9fafc;
+  --color-background: var(--color-medicore-white);
+  --color-foreground: var(--color-medicore-navy);
+  --color-primary: var(--color-medicore-teal);
+  --color-primary-foreground: var(--color-medicore-white);
+  --color-muted-foreground: color-mix(in srgb, var(--color-medicore-navy) 58%, white);
+  --color-border: color-mix(in srgb, var(--color-medicore-navy) 12%, white);
+  --color-accent: color-mix(in srgb, var(--color-medicore-teal) 12%, white);
+  --color-accent-foreground: var(--color-medicore-teal);
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --max-width-page: 1180px;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+}

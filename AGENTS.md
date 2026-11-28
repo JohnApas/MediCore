@@ -1,0 +1,128 @@
+# AGENTS.md
+
+Guidance for coding agents working in MEDICORE.
+
+## Project overview
+
+MEDICORE is a multi-doctor clinic management and EMR platform for the Philippines.
+Healthcare, intelligently connected. Staff work inside a **practice scope**;
+clinical data is doctor-only unless a later approved policy says otherwise.
+
+**Current codebase:** React landing + shared UI foundations. Backend API and
+PostgreSQL are planned; see [`MEDICORE-implementation-plan.md`](MEDICORE-implementation-plan.md).
+
+**Stack (frontend):** Vite, React 19, TypeScript, Tailwind v4, shadcn/ui
+(atoms / molecules / organisms / `components/ui`), React Hook Form + Zod,
+TanStack Query, Zustand, TanStack Table via `BaseTable`, Lucide, Framer Motion,
+`decimal.js` for money.
+
+## Development commands
+
+```bash
+npm install
+npm run dev          # http://localhost:5173
+npm run build
+npm run preview    # serve production build (port 4173)
+npm run typecheck
+```
+
+**Do not** start `npm run dev` if Vite is already running in the integrated terminal.
+
+## Architecture
+
+### Project structure
+
+```
+src/
+├── app/                 # one folder per business module (routes)
+├── components/
+│   ├── atoms/
+│   ├── molecules/       # e.g. BaseTable
+│   ├── organisms/
+│   ├── ui/              # shadcn primitives
+│   └── providers/
+├── hooks/
+├── types/
+├── utilities/
+├── lib/
+└── stores/
+docs/
+├── modules/<module>/    # canonical module docs (not under src/)
+├── design/            # approved project-sized designs
+├── usage/             # browser operation guides
+└── architecture/      # system references
+playwright-tests/
+public/
+```
+
+### Key patterns
+
+- **Brand colors only:** teal `#36746E`, cyan `#418FAF`, blue `#3762E3`, navy
+  `#101729`, white `#F9FAFC` — no extra palette hues (see plan §3.1).
+- **Forms:** `useZodForm` + shared shadcn form controls when added.
+- **Server state:** TanStack Query in `AppProviders`.
+- **Client UI state:** Zustand (e.g. `ui-store`).
+- **Tables:** `BaseTable` — extend, do not duplicate table chrome.
+- **Money:** `decimal.js` via `src/utilities/money.ts` — never raw float math.
+- **Auth / tenancy:** Enforce on the **API**; UI hiding is not security (plan §2–3).
+
+### Git / environments
+
+- `staging` = development integration; `main` = production.
+- All work merges to **`staging` first**; production only via **`staging` → `main`**.
+- Details: [`docs/ai/development-workflow.md`](docs/ai/development-workflow.md).
+
+## Two sources of truth
+
+| Source | Use when |
+| --- | --- |
+| [`MEDICORE-implementation-plan.md`](MEDICORE-implementation-plan.md) | Phased delivery, schema, roles, API map, module behavior in initial scope |
+| [`docs/design/`](docs/design/) | **New** or **project-sized** change not fully specified in the plan |
+
+For phased modules (auth, patients, ICD-10, …), read **`docs/modules/<module>/`**
+when it exists, plus the implementation plan.
+
+## Documentation map
+
+| Path | Use when |
+| --- | --- |
+| [`docs/README.md`](docs/README.md) | Finding the right document |
+| [`docs/modules/<module>/`](docs/modules/) | Workflows, API, permissions for one module |
+| [`docs/usage/00-access.md`](docs/usage/00-access.md) | Running the app locally in the browser |
+| [`docs/design/*`](docs/design/) | Implementing an **approved** design doc |
+| [`MEDICORE-implementation-plan.md`](MEDICORE-implementation-plan.md) | Phase scope, DB, security, testing policy |
+
+Module code does **not** live under `src/*/docs/`. Module docs live under
+`docs/modules/`. Optional `src/app/<module>/AGENTS.md` may only **point** to
+`docs/modules/<module>/`.
+
+## Agent workflow
+
+1. Read this file → [`docs/README.md`](docs/README.md) → relevant
+   `docs/modules/*` and/or the implementation plan.
+2. **Non-trivial / new feature:** follow **design-doc** skill
+   (`.cursor/skills/design-doc/SKILL.md`): interview → size → design doc →
+   **user approval** → implementation plan → code. No product code until
+   approved (reading and exploring are fine).
+3. **In-plan phase work:** follow the plan and update `docs/modules/` in the
+   same change when behavior changes (plan §13).
+4. Small clear tasks (copy, rename, one-component fix) may skip a written design;
+   still match existing patterns.
+5. Prefer small diffs. Check `package.json` before adding dependencies.
+6. Run `npm run typecheck` and `npm run build` when the change is substantive.
+
+## Constraints
+
+- Never commit secrets (`.env`, credentials).
+- Never invent API contracts; use plan §7 and `docs/modules/*/api.md` when present.
+- Synthetic data only in tests and docs — no real patient identifiers.
+- Keep documentation in sync with code for any affected module (plan §13.6–13.7).
+
+## Adding a feature module (checklist)
+
+1. `src/app/<module>/` routes and pages
+2. Types under `src/types/`, shared hooks/utilities as needed
+3. `docs/modules/<module>/` (README, workflows, permissions, …)
+4. Authorization tests on API when backend exists
+5. Playwright scenarios under `playwright-tests/` when user flows exist
+6. Update [`docs/README.md`](docs/README.md) index row

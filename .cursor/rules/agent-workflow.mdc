@@ -1,0 +1,21 @@
+---
+description: How agents should use project docs and the design-before-build gate
+alwaysApply: true
+---
+
+# Agent workflow
+
+Before changing behavior you do not already understand:
+
+1. Read root `AGENTS.md` / `CLAUDE.md`.
+2. Check `docs/README.md` and any relevant docs.
+3. If the feature folder has `AGENTS.md`, read it before editing that module.
+
+For non-trivial features, follow `.cursor/skills/design-doc/SKILL.md` (mirror under `.claude/skills/`):
+
+- Interview or accept an explicit skip
+- Write `docs/design/YYYY-MM-DD-<topic>-design.md` for project-sized work
+- **Do not write product code until the user approves**
+- Then implementation plan, then code
+
+Quick clear tasks may skip a written design. Still match existing patterns and avoid new dependencies without checking `package.json`.

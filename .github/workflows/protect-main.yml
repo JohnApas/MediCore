@@ -1,0 +1,21 @@
+name: Protect main
+
+# Only staging may merge into main (production).
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  require-staging-source:
+    name: PR to main must come from staging
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check head branch
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [ "$HEAD_REF" != "staging" ]; then
+            echo "::error::PRs into main must come from the staging branch (got '$HEAD_REF'). Merge feature work into staging first, then open staging → main."
+            exit 1
+          fi
+          echo "OK: head branch is staging."
