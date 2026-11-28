@@ -70,7 +70,10 @@ public/
 
 - `staging` = development integration; `main` = production.
 - All work merges to **`staging` first**; production only via **`staging` → `main`**.
-- Details: [`docs/ai/development-workflow.md`](docs/ai/development-workflow.md).
+- Feature branches start from `staging` and open PRs into `staging` only.
+- **Commits:** meaningful subject + detailed body (what / why / notable
+  details). No vague messages (`update`, `fix`, `wip`). Full rules:
+  [`docs/ai/development-workflow.md`](docs/ai/development-workflow.md).
 
 ## Two sources of truth
 
@@ -110,6 +113,8 @@ Module code does **not** live under `src/*/docs/`. Module docs live under
    still match existing patterns.
 5. Prefer small diffs. Check `package.json` before adding dependencies.
 6. Run `npm run typecheck` and `npm run build` when the change is substantive.
+7. Commit only when the user asks; use the commit standards in
+   [`docs/ai/development-workflow.md`](docs/ai/development-workflow.md).
 
 ## Constraints
 
