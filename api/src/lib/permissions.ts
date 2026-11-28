@@ -132,3 +132,31 @@ export async function canViewPatientInPractice(
 
   return false;
 }
+
+export function canProposeDemographicChanges(access: PracticeAccess): boolean {
+  if (access.asDoctor) return true;
+  if (access.asStaff && access.staffRole) {
+    return (
+      access.staffRole === "secretary" ||
+      access.staffRole === "nurse" ||
+      access.staffRole === "encoder"
+    );
+  }
+  return false;
+}
+
+export async function assertDoctorProfileForUser(
+  db: PostgresJsDatabase<typeof schema>,
+  userId: string,
+): Promise<string> {
+  const rows = await db
+    .select({ id: schema.doctorProfiles.id })
+    .from(schema.doctorProfiles)
+    .where(eq(schema.doctorProfiles.userId, userId))
+    .limit(1);
+  const profile = rows[0];
+  if (!profile) {
+    throw new ApiError(403, "Doctor profile required", "doctor_required");
+  }
+  return profile.id;
+}

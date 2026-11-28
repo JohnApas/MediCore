@@ -20,6 +20,10 @@ Patient identities, practice-scoped directory, registration with initial approve
 - Doctors see patients linked to them in the active practice; staff see patients with any active relationship in that practice.
 - Access without membership or relationship returns `403` (not a silent empty list for single-patient reads).
 
+## Related modules
+
+Demographic **edits** after registration use the Phase 3 approval workflow — see [demographics](../demographics/README.md).
+
 ## Changelog
 
 - 2026-11-28: Register patient, directory search, duplicate warnings, relationship link/end APIs.

@@ -1,4 +1,5 @@
 import {
+  boolean,
   date,
   index,
   integer,
@@ -218,6 +219,117 @@ export const sessions = pgTable("sessions", {
     .references(() => users.id),
   tokenHash: text("token_hash").notNull(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const patientDemographicChangeRequests = pgTable(
+  "patient_demographic_change_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    patientId: uuid("patient_id")
+      .notNull()
+      .references(() => patientProfiles.id),
+    practiceId: uuid("practice_id")
+      .notNull()
+      .references(() => practices.id),
+    submittedByUserId: uuid("submitted_by_user_id")
+      .notNull()
+      .references(() => users.id),
+    assignedApproverDoctorId: uuid("assigned_approver_doctor_id")
+      .notNull()
+      .references(() => doctorProfiles.id),
+    baseDemographicsVersionId: uuid("base_demographics_version_id")
+      .notNull()
+      .references(() => patientDemographicsVersions.id),
+    status: varchar("status", { length: 32 }).notNull().default("draft"),
+    proposedValues: jsonb("proposed_values").notNull(),
+    changeSummary: text("change_summary"),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }),
+    reviewedByUserId: uuid("reviewed_by_user_id").references(() => users.id),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    decisionReason: text("decision_reason"),
+    resultingVersionId: uuid("resulting_version_id").references(() => patientDemographicsVersions.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("demo_change_patient_idx").on(t.patientId),
+    index("demo_change_practice_status_idx").on(t.practiceId, t.status),
+    index("demo_change_approver_idx").on(t.assignedApproverDoctorId, t.status),
+  ],
+);
+
+export const patientDemographicChangeItems = pgTable(
+  "patient_demographic_change_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    changeRequestId: uuid("change_request_id")
+      .notNull()
+      .references(() => patientDemographicChangeRequests.id),
+    fieldName: varchar("field_name", { length: 64 }).notNull(),
+    oldValue: jsonb("old_value"),
+    newValue: jsonb("new_value"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("demo_change_items_request_idx").on(t.changeRequestId)],
+);
+
+export const icd10Codes = pgTable(
+  "icd10_codes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    code: varchar("code", { length: 32 }).notNull(),
+    description: text("description").notNull(),
+    categoryCode: varchar("category_code", { length: 32 }),
+    parentId: uuid("parent_id"),
+    source: varchar("source", { length: 64 }).notNull().default("local"),
+    sourceVersion: varchar("source_version", { length: 64 }),
+    status: varchar("status", { length: 32 }).notNull().default("active"),
+    isCustom: boolean("is_custom").notNull().default(true),
+    createdByUserId: uuid("created_by_user_id").references(() => users.id),
+    updatedByUserId: uuid("updated_by_user_id").references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("icd10_source_version_code").on(t.source, t.sourceVersion, t.code),
+    index("icd10_code_idx").on(t.code),
+    index("icd10_status_idx").on(t.status),
+  ],
+);
+
+export const icd10ChangeLogs = pgTable(
+  "icd10_change_logs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    icd10CodeId: uuid("icd10_code_id")
+      .notNull()
+      .references(() => icd10Codes.id),
+    action: varchar("action", { length: 32 }).notNull(),
+    oldValues: jsonb("old_values"),
+    newValues: jsonb("new_values"),
+    changedByUserId: uuid("changed_by_user_id")
+      .notNull()
+      .references(() => users.id),
+    changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
+    reason: text("reason"),
+    requestId: uuid("request_id"),
+  },
+  (t) => [index("icd10_change_code_idx").on(t.icd10CodeId)],
+);
+
+export const clinicalDiagnoses = pgTable("clinical_diagnoses", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  clinicalRecordId: uuid("clinical_record_id"),
+  icd10CodeId: uuid("icd10_code_id").references(() => icd10Codes.id),
+  codeSnapshot: varchar("code_snapshot", { length: 32 }).notNull(),
+  descriptionSnapshot: text("description_snapshot").notNull(),
+  diagnosisType: varchar("diagnosis_type", { length: 32 }).notNull(),
+  notes: text("notes"),
+  createdByUserId: uuid("created_by_user_id")
+    .notNull()
+    .references(() => users.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

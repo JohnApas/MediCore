@@ -44,9 +44,14 @@ export function PracticeListPage() {
                 <span>{practice.timezone}</span>
                 <span className="rounded-full bg-accent px-2 py-0.5 text-accent-foreground">{practice.status}</span>
                 {isDoctor && (
-                  <Button asChild variant="secondary" size="sm">
-                    <Link to={`/app/practices/${practice.id}/staff`}>Manage staff</Link>
-                  </Button>
+                  <>
+                    <Button asChild variant="secondary" size="sm">
+                      <Link to={`/app/practices/${practice.id}/settings`}>Settings</Link>
+                    </Button>
+                    <Button asChild variant="secondary" size="sm">
+                      <Link to={`/app/practices/${practice.id}/staff`}>Manage staff</Link>
+                    </Button>
+                  </>
                 )}
               </CardContent>
             </Card>

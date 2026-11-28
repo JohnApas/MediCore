@@ -4,21 +4,23 @@ Each folder under `docs/modules/<name>/` is the maintained reference for that
 business module. Create or expand a folder when implementation starts for that
 phase in [MEDICORE-implementation-plan.md](../../MEDICORE-implementation-plan.md).
 
-## Required files
+## Canonical layout (plan §13)
 
-See [documentation-rules.md](../ai/documentation-rules.md) and plan §13.3.
+**Default:** one `module.md` per module with all technical sections.
 
-At minimum when a module is first implemented:
+When a module is first implemented:
 
-1. `README.md` — purpose, status, entry points, links
-2. `workflows.md` and `permissions.md` if users interact with it
-3. `changelog.md` — dated entries
+1. `module.md` — full section template in plan §13.3
+2. Matching guide under `docs/usage/` if users interact with screens (plan §13.3)
+3. Optional `api-contract.md` only for large integrator surfaces (plan §13.2)
 
-Add `tests/` when behavior must be regression-tested.
+**During migration:** legacy files (`README.md`, `workflows.md`, `api.md`, …)
+may remain until merged per plan §13.10 cheat sheet. Do not add new split files.
 
 ## Stub modules
 
-Folders below contain only `README.md` placeholders until development begins:
+Folders below may contain legacy split docs or stubs until migration to
+`module.md`:
 
-authentication, practices, staff, patients, demographics, icd10, medical-history,
-clinical-records, audit
+authentication, practices, staff, patients, demographics, icd10,
+medical-history, clinical-records, audit

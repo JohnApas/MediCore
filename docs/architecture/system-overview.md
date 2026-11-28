@@ -1,7 +1,8 @@
 # System overview
 
 **Last updated:** 2026-11-28  
-**Status:** Phase 1–2 baseline — `api/` package + PostgreSQL schema in repo
+**Status:** Phase 1–4 baseline — separate FE + `api/` (BE); normative names
+`medicore-fe/` + `medicore-be/` in [plan §3.5](../../MEDICORE-implementation-plan.md#35-repository-layout-separate-frontend-and-backend-packages)
 
 ## Logical architecture
 

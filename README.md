@@ -24,7 +24,7 @@ npm run dev:api   # terminal 1 — API :3000
 npm run dev       # terminal 2 — UI :5173
 ```
 
-See [`docs/usage/00-access.md`](docs/usage/00-access.md) for the Phase 1–2 smoke flow.
+See [`docs/usage/00-access.md`](docs/usage/00-access.md) for the local smoke flow (Phases 1–4 baseline).
 
 Open [http://localhost:5173](http://localhost:5173).
 

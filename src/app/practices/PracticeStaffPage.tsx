@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useZodForm } from "@/hooks/use-zod-form";
+import { useUiStore } from "@/stores/ui-store";
 import { ApiClientError, apiRequest } from "@/utilities/api-client";
 import {
   defaultPracticeStaffRole,
@@ -50,7 +51,11 @@ export function PracticeStaffPage() {
       form.reset({ email: "", intendedRole: defaultPracticeStaffRole });
       await queryClient.invalidateQueries({ queryKey: ["staff", practiceId] });
       if (result.acceptToken) {
-        window.alert(`Dev invitation token (email not wired yet):\n\n${result.acceptToken}`);
+        useUiStore.getState().showToast({
+          title: "Invitation token (dev)",
+          message: `Email is not wired yet. Copy this token for ${form.getValues("email")}:\n\n${result.acceptToken}`,
+          durationMs: 30000,
+        });
       }
     },
   });

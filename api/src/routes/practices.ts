@@ -1,5 +1,5 @@
 import { zValidator } from "@hono/zod-validator";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import * as schema from "../db/schema.js";
@@ -91,6 +91,34 @@ export function practiceRoutes() {
     });
 
     return c.json({ data: { practice } }, 201);
+  });
+
+  app.get("/:practiceId/doctors", async (c) => {
+    const practiceId = c.req.param("practiceId");
+    const db = c.get("db");
+    const userId = c.get("userId");
+    await assertPracticeAccess(db, userId, practiceId);
+
+    const doctors = await db
+      .select({
+        doctorId: schema.practiceDoctors.doctorId,
+        membershipRole: schema.practiceDoctors.membershipRole,
+        firstName: schema.persons.firstName,
+        lastName: schema.persons.lastName,
+        licenseNumber: schema.doctorProfiles.licenseNumber,
+      })
+      .from(schema.practiceDoctors)
+      .innerJoin(schema.doctorProfiles, eq(schema.doctorProfiles.id, schema.practiceDoctors.doctorId))
+      .innerJoin(schema.users, eq(schema.users.id, schema.doctorProfiles.userId))
+      .innerJoin(schema.persons, eq(schema.persons.id, schema.users.personId))
+      .where(
+        and(
+          eq(schema.practiceDoctors.practiceId, practiceId),
+          eq(schema.practiceDoctors.status, "active"),
+        ),
+      );
+
+    return c.json({ data: { doctors } });
   });
 
   app.get("/:practiceId", async (c) => {

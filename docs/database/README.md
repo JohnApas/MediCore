@@ -1,7 +1,7 @@
 # Database
 
 **Last updated:** 2026-11-28  
-**Status:** Implemented (Phase 1–2 tables)
+**Status:** Implemented (Phase 1–4 tables)
 
 ## Engine
 
@@ -11,11 +11,12 @@ PostgreSQL 16 (see root `docker-compose.yml`, host port **5433**).
 
 Drizzle schema: `api/src/db/schema.ts`.
 
-Phase 1–2 tables:
+Phase 1–4 tables:
 
 - Identity: `persons`, `users`, `doctor_profiles`, `patient_profiles`
 - Practice: `practices`, `practice_doctors`, `practice_staff_memberships`, `practice_invitations`
-- Patients: `patient_demographics_versions`, `patient_number_sequences`, `doctor_patient_relationships`
+- Patients: `patient_demographics_versions`, `patient_demographic_change_requests`, `patient_demographic_change_items`, `patient_number_sequences`, `doctor_patient_relationships`
+- ICD-10: `icd10_codes`, `icd10_change_logs`, `clinical_diagnoses` (foundation)
 - Platform: `sessions`, `audit_logs`
 
 ## Migrations

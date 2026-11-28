@@ -1,7 +1,10 @@
-# Local access (Phase 1–2)
+# Local access (Phase 1–4 baseline)
 
 **Last updated:** 2026-11-28  
+**timestamp:** 2026-11-28
 **Status:** Active
+
+Index of all browser guides: [README.md](README.md).
 
 ## Prerequisites
 
@@ -35,9 +38,21 @@ Short checklist:
 
 1. Open http://localhost:5173/register — create a **doctor** account (license required).
 2. Sign in → **Practices** → create a practice.
-3. **Staff** → invite a secretary email; copy the dev `acceptToken` alert.
+3. **Staff** → invite a secretary email; copy the dev token from the **toast** (bottom-right).
 4. Register a **staff** account with that email → `/app/invite/accept` → paste token.
 5. Switch practice in the header → **Patients** → register a patient; review duplicate warnings.
+6. **Edit demographics** on a patient → save draft → submit for approval; as doctor, open **Approvals** and approve.
+7. Run `npm run db:seed-icd10` then open **ICD-10** to search; doctors can add custom codes.
+
+## Automated API smoke
+
+With API on port 3000 and database up:
+
+```bash
+npm run smoke
+```
+
+See [`docs/dev/testing.md`](../dev/testing.md).
 
 ## Notes
 

@@ -1,19 +1,45 @@
-import { useParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { Link, useParams } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { usePracticeStore } from "@/stores/practice-store";
 import type { PatientDetail } from "@/types/patient";
-import { apiRequest } from "@/utilities/api-client";
+import type { DemographicRequest } from "@/types/demographics";
+import { useMe } from "@/hooks/use-me";
+import { ApiClientError, apiRequest } from "@/utilities/api-client";
+import { Button } from "@/components/ui/button";
 
 export function PatientDetailPage() {
   const { patientId = "" } = useParams();
   const practiceId = usePracticeStore((s) => s.activePracticeId);
+  const queryClient = useQueryClient();
+  const { data: me } = useMe();
+  const isDoctor = Boolean(me?.user.doctorProfile);
+
+  const { data: requestsData } = useQuery({
+    queryKey: ["demographic-requests", patientId, practiceId],
+    enabled: Boolean(patientId && practiceId),
+    queryFn: () =>
+      apiRequest<{ requests: DemographicRequest[] }>(
+        `/api/v1/patients/${patientId}/demographic-requests?practiceId=${practiceId}`,
+      ),
+  });
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["patient", patientId, practiceId],
     enabled: Boolean(patientId && practiceId),
     queryFn: () =>
       apiRequest<PatientDetail>(`/api/v1/patients/${patientId}?practiceId=${practiceId}`),
+  });
+
+  const endRelationship = useMutation({
+    mutationFn: (relationshipId: string) =>
+      apiRequest(`/api/v1/doctor-patient-relationships/${relationshipId}/end`, {
+        method: "POST",
+        json: { endDate: new Date().toISOString().slice(0, 10), reason: "Ended from patient profile" },
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["patient", patientId, practiceId] });
+    },
   });
 
   if (!practiceId) {
@@ -34,6 +60,15 @@ export function PatientDetailPage() {
         <p className="text-sm text-muted-foreground">
           {data.patient.patientNumber} · {data.patient.patientStatus}
         </p>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <Button asChild size="sm">
+          <Link to={`/app/patients/${patientId}/demographics/edit`}>Edit demographics</Link>
+        </Button>
+        <Button asChild size="sm" variant="secondary">
+          <Link to={`/app/patients/${patientId}/link-doctor`}>Link doctor</Link>
+        </Button>
       </div>
 
       <Card>
@@ -66,19 +101,55 @@ export function PatientDetailPage() {
 
       <Card>
         <CardHeader>
+          <CardTitle className="text-base">Demographic change history</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ul className="space-y-2 text-sm">
+            {(requestsData?.requests ?? []).map((req) => (
+              <li key={req.id} className="flex justify-between gap-3 border-b border-border pb-2 last:border-0">
+                <span>{req.status}</span>
+                <span className="text-muted-foreground">{req.submittedAt ?? req.reviewedAt ?? "draft"}</span>
+              </li>
+            ))}
+            {(requestsData?.requests.length ?? 0) === 0 && (
+              <p className="text-muted-foreground">No change requests yet.</p>
+            )}
+          </ul>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
           <CardTitle className="text-base">Doctor relationships (this practice)</CardTitle>
         </CardHeader>
         <CardContent>
           <ul className="space-y-2 text-sm">
             {data.relationships.map((r) => (
-              <li key={r.id} className="flex justify-between gap-3 border-b border-border pb-2 last:border-0">
+              <li
+                key={r.id}
+                className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-2 last:border-0"
+              >
                 <span>{r.relationshipType}</span>
                 <span className="text-muted-foreground">
                   {r.status} · since {r.startDate}
                 </span>
+                {isDoctor && r.status === "active" && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={endRelationship.isPending}
+                    onClick={() => endRelationship.mutate(r.id)}
+                  >
+                    End
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
+          {endRelationship.isError && endRelationship.error instanceof ApiClientError && (
+            <p className="mt-2 text-sm text-medicore-blue">{endRelationship.error.message}</p>
+          )}
         </CardContent>
       </Card>
     </div>

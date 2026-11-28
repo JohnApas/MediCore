@@ -45,6 +45,10 @@ that plan; use design-doc when the request goes beyond it.
 
 ## Documentation and testing
 
+Follow **Documentation-first** in [`AGENTS.md`](AGENTS.md) (UI → `docs/usage/`;
+API → `docs/api/` + module `api.md`). MediCore mapping of the digits playbook:
+[`docs/ai/playbook-adoption.md`](docs/ai/playbook-adoption.md).
+
 Before changing a module, read `docs/modules/<module>/` when present and the
 relevant plan sections. After changes, update module docs, changelog, and test
 specs per plan §13.

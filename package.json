@@ -17,7 +17,9 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && npm run typecheck -w @medicore/api",
     "db:push": "npm run db:push -w @medicore/api",
-    "db:migrate": "npm run db:migrate -w @medicore/api"
+    "db:migrate": "npm run db:migrate -w @medicore/api",
+    "db:seed-icd10": "npm run db:seed-icd10 -w @medicore/api",
+    "smoke": "node scripts/smoke-phases-1-4.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.0.1",

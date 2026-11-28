@@ -40,6 +40,9 @@ export function AppShell() {
     ? `${me.user.person.firstName} ${me.user.person.lastName}`
   : "Account";
 
+  const isDoctor = Boolean(me?.user.doctorProfile);
+  const navLinkClass = "rounded-md px-3 py-2 hover:bg-white/10";
+
   return (
     <div className="flex min-h-screen bg-background">
       <aside
@@ -54,21 +57,37 @@ export function AppShell() {
         <nav className="flex flex-col gap-1 p-3 text-sm">
           <Link
             to="/app/practices"
-            className="rounded-md px-3 py-2 hover:bg-white/10"
+            className={navLinkClass}
             onClick={() => useUiStore.getState().setMobileNavOpen(false)}
           >
             Practices
           </Link>
           <Link
             to="/app/patients"
-            className="rounded-md px-3 py-2 hover:bg-white/10"
+            className={navLinkClass}
             onClick={() => useUiStore.getState().setMobileNavOpen(false)}
           >
             Patients
           </Link>
+          {isDoctor && (
+            <Link
+              to="/app/approvals/demographics"
+              className={navLinkClass}
+              onClick={() => useUiStore.getState().setMobileNavOpen(false)}
+            >
+              Approvals
+            </Link>
+          )}
+          <Link
+            to="/app/icd10"
+            className={navLinkClass}
+            onClick={() => useUiStore.getState().setMobileNavOpen(false)}
+          >
+            ICD-10
+          </Link>
           <Link
             to="/app/settings"
-            className="rounded-md px-3 py-2 hover:bg-white/10"
+            className={navLinkClass}
             onClick={() => useUiStore.getState().setMobileNavOpen(false)}
           >
             Account
