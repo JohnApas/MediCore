@@ -1,6 +1,29 @@
-# Database documentation
+# Database
 
-**Status:** Planned
+**Last updated:** 2026-11-28  
+**Status:** Implemented (Phase 1–4 tables)
 
-ERD, data dictionary, and migration conventions will live here when PostgreSQL
-migrations exist. Until then, see [MEDICORE-implementation-plan.md §4](../../MEDICORE-implementation-plan.md).
+## Engine
+
+PostgreSQL 16 (see root `docker-compose.yml`, host port **5433**).
+
+## Schema source
+
+Drizzle schema: `api/src/db/schema.ts`.
+
+Phase 1–4 tables:
+
+- Identity: `persons`, `users`, `doctor_profiles`, `patient_profiles`
+- Practice: `practices`, `practice_doctors`, `practice_staff_memberships`, `practice_invitations`
+- Patients: `patient_demographics_versions`, `patient_demographic_change_requests`, `patient_demographic_change_items`, `patient_number_sequences`, `doctor_patient_relationships`
+- ICD-10: `icd10_codes`, `icd10_change_logs`, `clinical_diagnoses` (foundation)
+- Platform: `sessions`, `audit_logs`
+
+## Migrations
+
+```bash
+npm run db:push        # dev schema sync (drizzle-kit push)
+npm run db:migrate     # when SQL migrations exist under api/drizzle/
+```
+
+Do not apply ad-hoc production schema changes; commit Drizzle/sql migrations under source control.

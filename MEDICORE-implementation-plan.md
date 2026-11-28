@@ -4,8 +4,9 @@
 
 **Product:** MEDICORE\
 **Tagline:** Healthcare, intelligently connected.\
-**Frontend:** React\
-**Database:** PostgreSQL\
+**Frontend:** React (`medicore-fe/` — see §3.5)\
+**Backend:** Hono API (`medicore-be/`)\
+**Database:** PostgreSQL (backend package only)\
 **Document status:** Initial implementation blueprint\
 **Scope covered in this version:** User and practice relationships,
 staff access, ICD-10 management, patient registration and demographic
@@ -318,8 +319,12 @@ tables that remain readable and responsive.
 
 ### Frontend application areas
 
+All frontend code lives under **`medicore-fe/src/`** (see §3.5). During the
+transitional layout, the same tree may still sit at repo-root `src/` until
+the `medicore-fe/` rename is complete.
+
 ``` text
-src/
+medicore-fe/src/     # transitional: src/ at repo root
   app/                 # one folder per business module (routes)
     auth/
     users/
@@ -348,39 +353,40 @@ src/
   workers/             # bulk-parse web worker
 ```
 
-Keep module route code together under `src/app/<module>/`. Place shared
-UI in `components/` and shared auth, fetch, and permission helpers in
-`utilities/`. Avoid placing all pages, API calls, and form logic in a
-single large component.
+Keep module route code together under `medicore-fe/src/app/<module>/`.
+Place shared UI in `components/` and shared fetch helpers in `utilities/`
+(for example `api-client.ts` calling `/api/v1` through the Vite dev proxy).
+Avoid placing all pages, API calls, and form logic in a single large
+component. **Do not** open database connections or import ORM/schema code
+in the frontend package.
 
 ## 3.2 Backend/API
 
-React must not connect directly to PostgreSQL. Use a backend API between
-the frontend and database.
+React must not connect directly to PostgreSQL. All persistence goes through
+**`medicore-be/`** (Hono + Drizzle in the Phase 1–4 baseline).
 
-Recommended logical architecture:
+Logical architecture:
 
 ``` text
-React + TypeScript
+medicore-fe/   React + TypeScript (Vite)
        |
-       | HTTPS / JSON API
+       | HTTPS / JSON /api/v1  (dev: Vite proxy → :3000)
        v
-Backend application
-  ├── Authentication
+medicore-be/   Hono API
+  ├── Authentication / sessions
   ├── Authorization / policy checks
   ├── User and practice services
   ├── Patient and approval services
   ├── ICD-10 service
-  ├── Clinical-record service
+  ├── Clinical-record service (later phases)
   └── Audit service
        |
        v
 PostgreSQL
 ```
 
-The backend framework can be selected separately. The key requirement is
-that authorization, validation, transactions, and audit creation happen
-server-side.
+Authorization, validation, transactions, and audit creation **must** happen
+in `medicore-be/`. UI affordances (hidden buttons) are not security controls.
 
 ### API design conventions
 
@@ -445,6 +451,147 @@ MEDICORE uses two long-lived branches, each mapped to an environment:
 
 Emergency fixes follow the same rule: land on `staging`, verify, then
 promote `staging` → `main`.
+
+## 3.5 Repository layout: separate frontend and backend packages
+
+MEDICORE follows the same maintainability model as the **digits** monorepo:
+**two sibling application folders**, each with its own `package.json`,
+`src/`, **`docs/` subset**, and **`AGENTS.md` / `CLAUDE.md`**. The git
+repository may also hold shared orchestration (`docker-compose.yml`, this
+implementation plan, ADRs).
+
+### Normative target layout
+
+``` text
+MediCore/                          # git repository root
+├── README.md                      # points to medicore-fe + medicore-be
+├── docker-compose.yml             # shared Postgres (local dev)
+├── MEDICORE-implementation-plan.md
+├── package.json                   # optional npm workspaces orchestrator
+├── docs/                          # optional: thin root index + ADRs only
+│   ├── README.md                  # links FE usage index + BE docs index
+│   └── decisions/                 # cross-cutting ADRs
+│
+├── medicore-fe/                   # browser application ONLY
+│   ├── src/                       # §3.1 application areas
+│   ├── public/
+│   ├── playwright-tests/          # E2E (when added)
+│   ├── docs/
+│   │   ├── usage/                 # browser guides for agents (§13)
+│   │   └── design/                # approved UI-facing designs (optional)
+│   ├── vite.config.ts             # dev proxy /api → medicore-be
+│   ├── package.json
+│   ├── AGENTS.md                  # FE agent rules → docs/usage/README.md
+│   └── CLAUDE.md
+│
+└── medicore-be/                   # API + DB ONLY
+    ├── src/                       # Hono routes, services, middleware
+    ├── drizzle.config.ts
+    ├── docs/
+    │   ├── README.md              # BE documentation index
+    │   ├── modules/<module>/module.md
+    │   ├── database/
+    │   ├── api/
+    │   ├── architecture/          # API/DB/security overview
+    │   ├── dev/testing.md
+    │   ├── incidents/
+    │   └── archive/
+    ├── package.json
+    ├── .env                       # DATABASE_URL, SESSION_SECRET, CORS_ORIGIN
+    ├── AGENTS.md                  # BE agent rules → docs/README.md
+    └── CLAUDE.md
+```
+
+### Transitional layout (Phase 1–4 baseline in repo today)
+
+Until folders are renamed, treat paths as follows. **Behavior** must match
+the normative split even when paths differ.
+
+| Concern | Normative (§3.5) | Transitional (current) |
+| --- | --- | --- |
+| Frontend package | `medicore-fe/` | **Repo root** (`src/`, root `package.json`, Vite) |
+| Backend package | `medicore-be/` | **`api/`** workspace `@medicore/api` |
+| FE docs (`usage/`) | `medicore-fe/docs/usage/` | `docs/usage/` at root |
+| BE docs (`modules/`, `database/`) | `medicore-be/docs/` | `docs/modules/`, `docs/database/`, `docs/api/` at root |
+| FE agent entry | `medicore-fe/AGENTS.md` | Root `AGENTS.md` (trim to FE; link BE) |
+| BE agent entry | `medicore-be/AGENTS.md` | **`api/AGENTS.md`** (add per §13.10) |
+| Local API port | `:3000` | `:3000` |
+| Local UI port | `:5173` | `:5173` |
+| DB access | `medicore-be` only | `api/` only |
+
+Phase 0 and ongoing refactors should move documentation and agent files
+toward the normative layout without blocking feature delivery.
+
+### Package boundaries
+
+| Concern | `medicore-fe/` | `medicore-be/` |
+| --- | --- | --- |
+| React routes and components | Yes | No |
+| Playwright E2E | Yes | No |
+| Hono routes, Drizzle, migrations | No | Yes |
+| `docs/usage/` (how to click through UI) | **Yes — only here** | No |
+| `docs/modules/*/module.md` (rules, API, schema) | No (link only) | **Yes — only here** |
+| PostgreSQL | Never | Yes |
+
+### Communication between packages
+
+- **Production:** browser calls the API origin over HTTPS (`/api/v1/...`).
+- **Local dev:** Vite `server.proxy` forwards `/api` to
+  `http://localhost:3000`; cookies/CORS use `CORS_ORIGIN=http://localhost:5173`
+  on the backend.
+- **Contracts:** request/response shapes documented in
+  `medicore-be/docs/modules/<module>/module.md` § API and in plan §7.
+  The frontend uses `api-client.ts` (or generated clients later)—not
+  duplicated server enums unless a shared workspace is introduced (below).
+
+### npm workspaces
+
+Use a root `package.json` with workspaces
+`["medicore-fe", "medicore-be"]` (transitional: `["api"]` plus FE at root
+until rename). Typical scripts:
+
+- `npm run dev` — Vite UI
+- `npm run dev:api` — Hono API
+- `npm run typecheck` — both packages
+
+One `npm install` at the repository root is acceptable for a small monorepo.
+
+### Shared code policy
+
+Avoid mirroring backend literals in the frontend (for example role enums in
+both `utilities/constants/` and `api/src/lib/`). Prefer, in order:
+
+1. **Backend owns truth** — FE displays labels; server validates.
+2. **`packages/shared` workspace** (later) — Zod schemas and enum literals
+   imported by both packages.
+3. **OpenAPI or typed client generation** (later) — FE types from BE spec.
+
+Do not add new hand-synced duplicate files.
+
+### Documentation per business module (example: demographics)
+
+| Artifact | Package | Path |
+| --- | --- | --- |
+| Server rules, API, permissions | BE | `medicore-be/docs/modules/demographics/module.md` |
+| Browser routes, forms, statuses | FE | `medicore-fe/docs/usage/demographics/demographics.md` |
+
+Cross-link both in the **Purpose** section. Agents on UI tasks read the FE
+usage guide first; agents on API/DB tasks read the BE `module.md` first.
+
+### CI and deployment (direction)
+
+Build and deploy **separate artifacts**: static or SSR bundle from
+`medicore-fe/`, Node service from `medicore-be/`. Database migrations run
+only in the backend pipeline.
+
+### digits reference
+
+| digits | MEDICORE normative |
+| --- | --- |
+| `digitsv2/` | `medicore-fe/` |
+| `digitsv2-be/` | `medicore-be/` |
+| `digitsv2/docs/usage/` | `medicore-fe/docs/usage/` |
+| `digitsv2-be/docs/` | `medicore-be/docs/` |
 
 ------------------------------------------------------------------------
 
@@ -1377,11 +1524,26 @@ migrations, authorization tests, audit events, and documentation.
 ## Phase 0 --- Project foundation and architecture
 
 **Goal:** Establish a secure, maintainable base before implementing
-clinical workflows.
+clinical workflows, including a **digits-style FE/BE package split** (§3.5).
+
+### Repository and packages
+
+-   Keep **frontend** and **backend** as separate installable packages (npm
+    workspaces): normative `medicore-fe/` + `medicore-be/`; transitional
+    FE at repo root + `api/` for BE until rename.
+-   Add **`AGENTS.md` (and `CLAUDE.md`) per package**—FE rules point to
+    `docs/usage/`; BE rules point to `medicore-be/docs/README.md` (or
+    `api/docs/` during transition).
+-   Split documentation trees per §3.5 and §13.2 (usage on FE, modules and
+    database docs on BE); keep a thin root `docs/README.md` that links both.
+-   `docker-compose.yml` at repo root for shared Postgres; only the backend
+    package uses `DATABASE_URL`.
+-   Vite dev proxy `/api` → backend `:3000`; no direct DB access from React.
 
 ### Frontend
 
--   Set up React + TypeScript + Vite.
+-   Set up React + TypeScript + Vite in **`medicore-fe/`** (transitional:
+    repo root).
 -   Establish MEDICORE design tokens: the five-color brand palette (teal
     `#36746E`, cyan `#418FAF`, blue `#3762E3`, navy `#101729`, white
     `#F9FAFC`) with no colors outside that set, plus typography,
@@ -1395,7 +1557,10 @@ clinical workflows.
 
 ### Backend / database
 
--   Select backend framework and API conventions.
+-   Implement API in **`medicore-be/`** (transitional: **`api/`**) with Hono
+    (or the selected framework), versioned `/api/v1` routes, and Drizzle
+    migrations.
+-   Confirm API conventions (§3.2, §7).
 -   Set up PostgreSQL environments and migrations.
 -   Establish UUID, timestamp, foreign-key, and indexing conventions.
 -   Set up authentication integration.
@@ -1417,6 +1582,9 @@ clinical workflows.
     back where safe.
 -   Audit infrastructure is available before sensitive modules are
     developed.
+-   **Frontend and backend run as separate dev processes** (`dev` + `dev:api`)
+    with documented ports and env files (§3.5).
+-   **Agent onboarding** documents which package to open for UI vs API work.
 
 ## Phase 1 --- User accounts, doctor profiles, practices, and staff memberships
 
@@ -2035,540 +2203,391 @@ depends on them.
 
 # 13. Module documentation system and AI-assisted development rules
 
-## 13.1 Documentation is a required part of every module
+This section replaces the **many-files-per-module** layout with the same
+principles used in the **digits** monorepo: **fewer files, stronger indexes,
+in-place maintenance**, and **usage docs separated from technical module
+docs**. It keeps MEDICORE’s requirements—accurate current behavior, AI
+pre-read, permissions, clinical safety, tests—but drops redundant
+filenames and per-module `changelog.md` / `docs/modules/.../tests/` trees.
 
-Every MEDICORE module must have its own folder under `docs/modules/`
-(for example, `docs/modules/demographics/`). This folder is the module's
-maintained technical and functional reference. It must
-describe how the module currently works, not merely how it was originally
-planned.
+**Core shift**
 
-Documentation is a first-class project deliverable. A feature is not
-considered complete when only the code has changed: the relevant
-documentation, tests, and implementation must agree.
+| Old MEDICORE habit | digits-style habit |
+| --- | --- |
+| ~10 markdown files per module | **1 canonical file** per module (`module.md`), optional 2nd file only if huge |
+| `ui.md` inside `docs/modules/` | **Browser guides** under `docs/usage/` (one file per screen area) |
+| `changelog.md` per module | **Git history** + `last_reviewed` in frontmatter; rare **archive/** notes |
+| `docs/modules/.../tests/` prose trees | **Executable tests** in repo + **`docs/dev/testing.md`**; module doc links test paths |
+| Duplicate rules in every file | **Link** to architecture, API conventions, data dictionary |
 
-The documentation system has two purposes:
+---
 
-1. **Preserve system knowledge.** Developers and future team members can
-   understand the module's workflows, rules, dependencies, and current
-   implementation without relying on verbal explanations from the
-   original developer.
-2. **Give AI coding assistants reliable context.** Before proposing a
-   plan, changing code, debugging, refactoring, or adding a feature, an
-   AI assistant must inspect the relevant module documentation and
-   follow the documented current behavior and constraints.
+## 13.1 Documentation is still required—but not one file per topic
 
-The docs describe the actual implemented system. If the implementation
-and docs disagree, the developer/AI must investigate the discrepancy,
-determine the intended behavior, and update the implementation or docs
-as appropriate. Do not blindly assume either source is correct.
+Every business module must have **maintained documentation** that describes
+**how the module works today**, not the original plan.
 
-## 13.2 Suggested project structure
-
-Use a central documentation index under root `docs/`, with one maintained
-documentation folder per business module under `docs/modules/`. Keep the
-source-code layout consistent with the structure below.
+**Canonical technical reference (one place per module, backend package only)**
 
 ```text
-MEDICORE/
-├── src/
-│   ├── app/            # one folder per business module (routes)
-│   ├── components/     # atoms / molecules / organisms / ui, plus pdf, excel, dashboards, providers
-│   ├── hooks/
-│   ├── types/
-│   ├── utilities/
-│   ├── lib/
-│   └── workers/
-├── playwright-tests/   # E2E: tests, pages, fixtures, helpers, data
-├── docs/
-│   ├── README.md                 # Documentation home and navigation
-│   ├── architecture/
-│   │   ├── system-overview.md
-│   │   ├── application-architecture.md
-│   │   ├── data-architecture.md
-│   │   └── security-and-authorization.md
-│   ├── database/
-│   │   ├── erd.md
-│   │   ├── data-dictionary.md
-│   │   └── migration-conventions.md
-│   ├── api/
-│   │   ├── api-conventions.md
-│   │   └── error-handling.md
-│   ├── modules/        # one docs folder per business module (canonical)
-│   │   ├── authentication/
-│   │   │   ├── README.md
-│   │   │   ├── workflows.md
-│   │   │   ├── business-rules.md
-│   │   │   ├── data-model.md
-│   │   │   ├── api.md
-│   │   │   ├── permissions.md
-│   │   │   ├── ui.md
-│   │   │   ├── integrations.md
-│   │   │   ├── troubleshooting.md
-│   │   │   └── changelog.md
-│   │   ├── practices/
-│   │   ├── staff/
-│   │   ├── patients/
-│   │   ├── demographics/
-│   │   ├── icd10/
-│   │   ├── medical-history/
-│   │   ├── clinical-records/
-│   │   └── audit/
-│   ├── design/         # approved project-sized design docs
-│   │   └── YYYY-MM-DD-<topic>-design.md
-│   ├── usage/          # how to drive the product in a browser
-│   │   └── 00-access.md
-│   ├── ai/
-│   │   ├── development-workflow.md
-│   │   └── documentation-rules.md
-│   ├── decisions/
-│   │   └── architecture-decision-records/
-│   ├── incidents/      # dated incident notes (create when needed)
-│   └── archive/        # retired docs — keep, do not maintain
-├── .cursor/skills/     # Cursor agent skills (design-doc, unslop)
-├── .claude/skills/     # Claude Code skills (keep in sync with .cursor/skills)
-├── scripts/ci/
-├── public/
-├── Dockerfile
-├── deploy.sh
-├── bitbucket-pipelines.yml
-├── CLAUDE.md
-└── AGENTS.md
+medicore-be/docs/modules/<module>/module.md
 ```
 
-Module behavior is documented under `docs/modules/<module>/`, not under
-`src/`. An optional `src/app/<module>/AGENTS.md` may exist only as a short
-pointer to that module's docs folder when wrong assumptions are expensive;
-it must not become a second source of truth.
+(Transitional: `docs/modules/<module>/module.md` at repo root until BE docs
+move under `api/docs/` or `medicore-be/docs/`.)
 
-If the project uses a different folder layout (for example, separate
-frontend and backend repositories), preserve the same principle:
-documentation must be easy to find and clearly associated with the
-module it describes. A module may have submodules; each independently
-maintained submodule should have its own docs when its behavior is
-substantial enough to warrant it.
+That single file is the module’s **server-side** shared memory: workflows,
+business rules, data touchpoints, API behavior, permissions, integrations,
+troubleshooting, and implementation status—all as **sections** inside
+`module.md`, not separate filenames.
 
-## 13.3 Required contents of each module's docs folder
+**Browser / E2E reference (frontend package only)**
 
-Each module's documentation lives under `docs/modules/<module>/`. It
-should include the following documents. Small modules may combine closely
-related documents, but must not omit the information.
+```text
+medicore-fe/docs/usage/<area>/<feature>.md
+```
 
-| Document | Required content |
-|---|---|
-| `README.md` | Module purpose, scope, key features, dependencies, entry points, links to the other module docs, and current implementation status |
-| `workflows.md` | Detailed step-by-step workflows, actors, states, transitions, alternate paths, failure paths, and resulting side effects |
-| `business-rules.md` | Validation rules, constraints, calculations, defaults, edge cases, and rules that must not be changed casually |
-| `data-model.md` | Tables, columns, relationships, constraints, indexes, ownership, lifecycle, and data-retention behavior |
-| `api.md` | Endpoints/operations, request and response shapes, authorization requirements, validation, status codes, and error behavior |
-| `permissions.md` | Roles, permission matrix, resource scope, ownership checks, and examples of allowed and denied access |
-| `ui.md` | Screens, routes, components, forms, states, user interactions, loading/empty/error states, and responsive behavior |
-| `integrations.md` | External services, internal module dependencies, events, queues, notifications, and integration failure handling |
-| `troubleshooting.md` | Known issues, common errors, diagnostic steps, safe recovery procedures, and operational notes |
-| `changelog.md` | Dated summary of meaningful behavior, schema, API, UI, security, and bug-fix changes |
+(Transitional: `docs/usage/` at repo root.)
 
-For a module that does not use an API, integration, or particular UI
-surface, state that it is not applicable in its README rather than
-creating misleading documentation.
+Agents driving the UI read **`medicore-fe/docs/usage/`** first (plus
+`00-access.md`), not the backend `module.md`, unless they are changing
+server rules.
 
-## 13.4 Documentation must explain the real workflow in detail
+Documentation remains a first-class deliverable: **code, tests, and docs
+must agree** before a task is done. If implementation and docs disagree,
+investigate, decide intended behavior, then update **code or the correct
+package’s docs**—not both left in conflict.
 
-Avoid documentation that only lists features or repeats function and
-file names. A new developer or AI assistant should be able to answer
-these questions from the docs:
+Optional pointer only (not a second source of truth):
 
-- Who can start this workflow, and under which practice/patient context?
-- What must already exist before the workflow can begin?
-- What are the exact steps from start to completion?
-- What statuses can the record enter, and which transitions are valid?
-- Which role can perform each transition?
-- What validations run, and where are they enforced?
-- Which database records are created, updated, or versioned?
-- Which audit events, notifications, or other side effects occur?
-- What happens if a step fails or two users act at the same time?
-- Which other modules depend on this behavior?
-- What must never be exposed to an unauthorized role?
-- How can a developer test the normal, edge, and failure paths?
+```text
+medicore-fe/src/app/<module>/AGENTS.md   # link to usage guide + BE module.md
+medicore-be/src/.../AGENTS.md              # rare; link to module.md only
+```
 
-Include concrete examples where they clarify behavior. For workflows with
-multiple states, include a state-transition diagram or a clear
-state-transition table. For complicated operations, document transaction
-boundaries and rollback behavior.
+Full repository layout and transitional path mapping: **§3.5**.
 
-## 13.5 Mandatory AI pre-task procedure
+---
+
+## 13.2 Documentation layout across FE and BE packages
+
+Documentation follows the same split as code (§3.5). **Do not** keep one
+flat `docs/` tree at the repository root once migration is complete—each
+package owns its index and agents read the index for the package they are
+editing.
+
+### Normative structure (after migration)
+
+See the tree in **§3.5**. Summary:
+
+| Location | Owns |
+| --- | --- |
+| `medicore-fe/docs/usage/` | Browser guides, `00-access.md`, `known-issues.md`, usage `README.md` |
+| `medicore-fe/docs/design/` | Optional UI-leaning approved designs |
+| `medicore-fe/docs/dev/testing.md` | Playwright and FE unit test commands |
+| `medicore-be/docs/README.md` | Backend documentation index |
+| `medicore-be/docs/modules/` | One `module.md` per business module |
+| `medicore-be/docs/database/` | ERD, data dictionary, migration conventions |
+| `medicore-be/docs/api/` | Global API and error conventions |
+| `medicore-be/docs/dev/testing.md` | API and DB test commands |
+| `medicore-be/docs/incidents/`, `archive/` | BE operational notes |
+| Repo root `docs/decisions/` | Cross-cutting ADRs (optional) |
+| Repo root `docs/README.md` | Thin pointer: links FE usage index + BE docs index |
+
+### Transitional structure (until rename)
+
+| Normative | Transitional |
+| --- | --- |
+| `medicore-fe/docs/usage/` | `docs/usage/` |
+| `medicore-be/docs/modules/` | `docs/modules/` |
+| `medicore-be/docs/database/` | `docs/database/` |
+| `medicore-be/docs/api/` | `docs/api/` |
+| `medicore-fe/AGENTS.md` | Root `AGENTS.md` (FE-focused) |
+| `medicore-be/AGENTS.md` | `api/AGENTS.md` |
+
+### Skills and plan
+
+- `.cursor/skills/` and `.claude/skills/` may live at repo root or be
+  duplicated by symlink; `design-doc` output may use `medicore-fe/docs/design/`
+  or a repo-root `docs/design/` until split.
+- **`MEDICORE-implementation-plan.md`** stays at repo root as product scope
+  for both packages.
+
+### Optional second file per module (backend only)
+
+Only if `module.md` would exceed ~800 lines or serves an external integrator:
+
+- `module.md` — internal behavior
+- `api-contract.md` — stable HTTP contract (optional)
+
+Do **not** recreate `workflows.md`, `business-rules.md`, etc. as separate
+files unless promoted to a second file for size—and then split by **audience**,
+not by document type.
+
+### FE/BE documentation migration (rollout)
+
+1. **Now:** treat `docs/usage/` as FE docs and `docs/modules/`, `docs/database/`,
+   `docs/api/` as BE docs; add `api/AGENTS.md`; split read order in root
+   `AGENTS.md`.
+2. **Next:** move BE docs under `api/docs/` (or `medicore-be/docs/` after
+   rename); move usage under `medicore-fe/docs/` when FE folder is created.
+3. **Rename packages:** `git mv api medicore-be`; move root FE assets into
+   `medicore-fe/`; update workspaces, Vite paths, and both doc indexes.
+
+Details merged with the 10-file → `module.md` migration in **§13.10**.
+
+---
+
+## 13.3 Required contents: one `module.md` template
+
+Each **`medicore-be/docs/modules/<module>/module.md`** must include the
+information below (transitional: `docs/modules/...`).
+Use **Markdown sections** (`## Workflows`, `## Business rules`, …).
+Small modules may use shorter sections but **must not omit** required
+information.
+
+**YAML frontmatter (recommended)**
+
+```yaml
+---
+module: demographics
+status: Implemented          # Implemented | Planned | Deprecated
+last_reviewed: 2026-11-28
+source: medicore-be/src/...    # BE paths; FE usage docs use medicore-fe/src/app/...
+ticket: MEDICORE-123            # optional anchor
+---
+```
+
+| Section in `module.md` | Replaces old file(s) | Required content |
+| --- | --- | --- |
+| **Purpose & scope** | `README.md` | Purpose, in/out of scope, key features, dependencies, entry points (routes, jobs), link to **`medicore-fe/docs/usage/...`** for UI |
+| **Workflows** | `workflows.md` | Actors, practice/patient context, prerequisites, steps, statuses, valid transitions, failure/concurrency paths, side effects (audit, notifications) |
+| **Business rules** | `business-rules.md` | Validation, calculations, defaults, edge cases, rules that need approval to change |
+| **Data model** | `data-model.md` | Tables/entities touched, relationships, lifecycle; **link** to `medicore-be/docs/database/data-dictionary.md` for columns—do not copy full dictionary |
+| **API** | `api.md` | Endpoints, auth, request/response, errors; or “N/A — UI-only module” |
+| **Permissions** | `permissions.md` | Role matrix, scope (practice/patient), allow/deny examples; backend enforcement called out explicitly |
+| **Integrations** | `integrations.md` | Other modules, queues, external services, failure handling; or N/A |
+| **Troubleshooting** | `troubleshooting.md` | Known issues, diagnostics, safe recovery; link app-wide traps in `medicore-fe/docs/usage/known-issues.md` |
+| **Testing** | *(old `tests/` tree)* | **Pointers only**: BE test paths, Playwright spec names in `medicore-fe/`; see `medicore-be/docs/dev/testing.md` and FE testing doc |
+| **Implementation notes** | *(part of README)* | Non-obvious code locations, transaction boundaries, idempotency—brief |
+
+**UI behavior** does **not** belong in `module.md` except a one-line link to
+the frontend usage guide (for example
+`medicore-fe/docs/usage/demographics/demographics.md`).
+
+**`medicore-fe/docs/usage/<feature>.md`** (per screen area) uses the digits usage shape:
+Purpose → Pages table (URLs) → Create/Detail → Status workflow → Gotchas.
+Frontmatter includes `resource: http://localhost:5173/...` and `timestamp`
+(last verified in browser).
+
+For modules with no API or no UI, state **N/A** in the relevant section of
+`module.md` and skip the matching usage file.
+
+---
+
+## 13.4 Documentation must still explain real workflows
+
+The quality bar in the old §13.4 is unchanged. A reader (human or AI) must
+be able to answer from **`module.md` + linked usage guide**:
+
+- Who can start the workflow, and in which practice/patient context?
+- Prerequisites, exact steps, statuses, role per transition?
+- Where validations run (UI vs API vs DB)?
+- What records and audit events are created?
+- Failure, concurrency, and rollback behavior?
+- Dependencies on other modules and permission boundaries?
+
+Use state tables or diagrams **inside** the Workflows section of
+`module.md`—not a separate `workflows.md`.
+
+---
+
+## 13.5 Mandatory AI pre-task procedure (simplified read list)
 
 ### Which process to follow
 
-Agents must choose the correct path before writing product code:
-
 | Kind of work | Process |
-|---|---|
-| **In-plan phase work** already specified in this implementation plan (auth, patients, ICD-10, demographics, clinical records, …) | Follow this plan and the relevant `docs/modules/<module>/` docs. Update module docs in the same change when behavior changes (§13.6). Do **not** require a new `docs/design/` document solely to rebuild what this plan already specifies. |
-| **Out-of-plan, ambiguous, or project-sized** work not fully covered here | Use the `design-doc` skill (`.cursor/skills/design-doc/` / `.claude/skills/design-doc/`): interview → size → write `docs/design/YYYY-MM-DD-<topic>-design.md` → **user approval** → implementation plan → code. No product code until approved (reading and exploring are fine). |
-| **Quick, clear tasks** (copy, rename, one-component fix) | May skip a written design; still read relevant module docs and match existing patterns. |
-
-Two sources of truth for product behavior in initial scope:
-
-1. **This implementation plan** — phased delivery, schema, roles, API map, and module behavior already in scope.
-2. **`docs/design/`** — approved specs for new or project-sized changes beyond this plan.
-
-Canonical module detail always lives in `docs/modules/<module>/` once a module exists. Prefer linking into those docs over restating workflows in chat.
+| --- | --- |
+| **In-plan phase work** already specified in this implementation plan (auth, patients, ICD-10, demographics, clinical records, …) | Follow this plan and `medicore-be/docs/modules/<module>/module.md` when present (transitional: `docs/modules/...`). Update BE `module.md` and FE usage guides in the same change (§13.6). No new `docs/design/` solely to rebuild in-plan scope. |
+| **Out-of-plan, ambiguous, or project-sized work** | `design-doc` skill → `medicore-fe/docs/design/YYYY-MM-DD-<topic>-design.md` (or repo `docs/design/` during transition) → user approval → plan → code. |
+| **Quick, clear tasks** | Read affected `module.md` (and usage if UI); match patterns. |
 
 ### Pre-task checklist
 
-Before an AI coding assistant executes a task or proposes a technical
-implementation plan, it must:
+1. **Identify package** (§3.5): UI → `medicore-fe/` and its `AGENTS.md`
+   (transitional: repo root); API/DB → `medicore-be/` and `AGENTS.md`
+   (transitional: `api/`).
+2. Read that package’s `AGENTS.md` / `CLAUDE.md`, then its doc index
+   (`medicore-fe/docs/usage/README.md` or `medicore-be/docs/README.md`;
+   transitional: root `docs/README.md` with FE/BE sections).
+3. Classify work: in-plan, design-doc, or quick task.
+4. List affected modules.
+5. Read **`medicore-be/docs/modules/<module>/module.md`** when server
+   behavior matters (legacy split files until §13.10 merge).
+6. If the task is UI or E2E, read **`medicore-fe/docs/usage/00-access.md`**,
+   **`known-issues.md`**, and the specific usage guide.
+7. Inspect code, migrations, and tests **in the correct package**; docs do
+   not replace code.
+8. For cross-package features, read both BE `module.md` and FE usage guide.
+9. Summarize current behavior, constraints, and conflicts **before** coding.
+10. If docs are missing or wrong, verify in code/tests then fix docs or ask
+    product.
 
-1. Read root `AGENTS.md` / `CLAUDE.md`, then `docs/README.md` and the AI development rules (`docs/ai/`).
-2. Decide whether the work is in-plan, out-of-plan (design-doc), or a quick clear task (table above).
-3. Identify every module affected by the requested task.
-4. Read each affected module's `docs/modules/<module>/README.md` and all relevant
-   workflow, business-rule, data-model, API, permission, UI, and
-   troubleshooting documents. For in-plan work that is not yet documented
-   under `docs/modules/`, read the corresponding sections of this plan.
-5. Inspect the related implementation, tests, database migrations, and
-   recent changes. Documentation is essential context, but it does not
-   replace checking the actual code.
-6. Trace dependencies into other modules when the task crosses module
-   boundaries, and read those modules' docs as well.
-7. Summarize its understanding of the current behavior, relevant
-   constraints, affected files/modules, and any conflicts or unknowns
-   before making changes.
-8. If documentation is missing, incomplete, or contradicts the code,
-   stop making assumptions. Investigate the implementation and tests,
-   then document the verified current behavior or ask the developer
-   about unresolved product decisions.
+Do **not** require reading ten filenames per module—only **`module.md`** plus usage when relevant.
 
-The AI must not invent a new workflow simply because it is easier to
-implement. Existing documented business rules remain in force unless
-the task explicitly requests a change and the developer approves the
-resulting behavior.
-
-For a small bug fix, the AI may keep its investigation concise, but it
-must still read the relevant module docs and understand the surrounding
-workflow before editing code.
+---
 
 ## 13.6 Mandatory documentation update after every change
 
-Whenever a developer or AI makes a change, update the documentation for
-every affected module as part of the same task. This includes:
+Same triggers as before (features, bugs, UI, API, schema, permissions,
+workflows, integrations, refactors). Update rules:
 
-- New features and changes to existing features
-- Bug fixes, including changes to edge-case or error behavior
-- UI/UX changes that alter screens, routes, forms, or user interactions
-- API additions, removals, or request/response changes
-- Database schema, migration, index, constraint, or data lifecycle changes
-- Permission, role, access-scope, or security changes
-- Workflow, status, validation, or business-rule changes
-- Integration, notification, background-job, or event changes
-- Refactoring that changes module boundaries or important implementation
-  behavior
-- Configuration changes that affect how a module operates
+| What changed | Update |
+| --- | --- |
+| Behavior, rules, API, schema, permissions | **`medicore-be/docs/modules/<module>/module.md`** sections |
+| Screens, routes, forms, statuses | **`medicore-fe/docs/usage/...`** guide + `timestamp` |
+| Cross-cutting security or schema | `medicore-be/docs/architecture/...` or `database/...` |
+| Module renamed/split/merged | Both package indexes + root `docs/README.md`; `git mv` paths |
 
-The AI must update the relevant detailed document(s), the module
-`README.md` if the module overview or status changed, and the
-`changelog.md`. Do not update every document mechanically if it is
-unaffected; update all documents whose statements are no longer accurate.
+**Do not** maintain per-module `changelog.md`. Instead:
 
-A documentation update must describe the new behavior, not merely say
-"updated" or "fixed bug." For bug fixes, record the previous incorrect
-behavior, the corrected behavior, the cause when known, and any
-regression test added. For a schema change, document the migration and
-the impact on existing data. For a permission change, document both
-newly allowed and newly denied access.
+- Bump **`last_reviewed`** (and usage **`timestamp`**) in frontmatter.
+- For rare historical snapshots (e.g. major migration), add
+  `docs/archive/YYYY-MM-DD-<module>-notes.md` and link from `module.md`.
+
+Describe **new behavior** in prose in the section you edit; for bug fixes,
+note previous vs corrected behavior in **Troubleshooting** or **Business
+rules**, not a separate changelog file.
+
+---
 
 ## 13.7 Definition of done for code changes
 
-A task is not complete until all applicable items are satisfied:
+- [ ] Read `module.md` (and usage docs if UI) before implementation.
+- [ ] Workflows and rules preserved or explicitly approved changed.
+- [ ] Code and migrations complete.
+- [ ] Automated tests added/updated; paths referenced in **Testing** section of `module.md`.
+- [ ] `module.md` and affected usage guides reflect shipped behavior.
+- [ ] FE and BE doc indexes updated if new module or usage guide.
+- [ ] Cross-cutting docs updated if needed.
+- [ ] No doc claims **Planned** behavior as **Implemented**.
+- [ ] PR includes **Documentation impact** (which `module.md` / usage files changed, or why none).
 
-- [ ] Relevant module documentation was read before implementation.
-- [ ] Existing workflows and business rules were preserved or explicitly
-      changed with approval.
-- [ ] Code and database migrations are complete.
-- [ ] Tests cover the intended behavior and important edge cases.
-- [ ] Relevant module docs reflect the implemented behavior.
-- [ ] Module changelog entries are added.
-- [ ] Root architecture, API, database, or security docs are updated if
-      the change affects cross-module behavior.
-- [ ] No documentation describes planned behavior as if it were already
-      implemented.
-- [ ] Documentation links and diagrams affected by the change are valid.
-
-For pull requests, include a short **Documentation impact** section
-stating which module docs were updated or why no documentation change
-was necessary. Reviewers should treat missing required documentation as
-a reason to request changes.
+---
 
 ## 13.8 Documentation quality and maintenance rules
 
-- Keep docs in Markdown and commit them to version control alongside
-  the source code.
-- Write in clear, direct language. Explain domain terms and avoid
-  unexplained abbreviations.
-- Prefer linking to a single authoritative explanation over copying
-  the same rules into multiple documents.
-- Mark the status of information as **Implemented**, **Planned**, or
-  **Deprecated** where confusion is possible.
-- Include the last-reviewed date and, when useful, the relevant module
-  version or migration reference.
-- Keep examples synthetic. Never put real patient names, medical
-  records, credentials, tokens, or other sensitive production data in
-  documentation.
-- Do not document secrets or operational credentials.
-- Keep diagrams and examples synchronized with the implementation.
-- Record significant architectural decisions in an Architecture
-  Decision Record (ADR), including context, decision, alternatives,
-  consequences, and date.
-- Do not use the changelog as a substitute for detailed workflow or
-  business-rule documentation.
-- If a module is renamed, split, merged, or moved, update the
-  documentation index and links.
+Unchanged in spirit from the old §13.8, plus:
 
-## 13.9 AI task prompt convention
+- **One authoritative module file**—link out; do not copy the permission
+  catalogue into every module.
+- **Status** in frontmatter: Implemented / Planned / Deprecated.
+- **`last_reviewed`** instead of per-module changelog tables.
+- Synthetic examples only; no real PHI in docs.
+- ADRs in `docs/decisions/` for major architecture choices.
+- Renames: update index and links in one PR.
 
-The project should include an AI instruction file at the repository
-root (for example, `AGENTS.md`, or the equivalent supported by the
-chosen AI development environment). It should point to the root
-documentation and enforce the pre-task and post-task rules in this
-section.
+---
 
-Suggested instruction:
+## 13.9 AI task prompt convention (short `AGENTS.md`)
 
-> Before planning or changing MEDICORE, read `docs/README.md`, the
-> relevant `docs/modules/<module>/` files, and the repository's AI development
-> instructions. Identify the affected modules and understand their
-> current workflows, business rules, data model, APIs, UI, and
-> permissions. Inspect the implementation and tests before making
-> assumptions. Do not change established behavior unless the task
-> explicitly requires it. After any code, schema, UI, API, workflow,
-> permission, or bug-fix change, update the affected module
-> documentation and changelog in the same task. Keep documentation
-> consistent with the actual code. Report which docs were read and
-> updated, and identify any unresolved discrepancy.
+```markdown
+## Documentation-first (MEDICORE)
 
-This instruction file should be short and direct; the detailed policy
-should remain in the version-controlled documentation so it can be
-maintained centrally.
+Before planning or changing code, open the correct package (§3.5):
 
-## 13.10 Rollout of the documentation system
+**medicore-fe/** (transitional: repo root for UI):
+1. Read `medicore-fe/docs/usage/README.md` and the feature usage guide.
+2. Read `00-access.md` and `known-issues.md` when driving the UI.
 
-Implement documentation from the beginning rather than trying to
-reconstruct system knowledge after the application grows.
+**medicore-be/** (transitional: `api/`):
+1. Read `medicore-be/docs/README.md` and each affected `docs/modules/<module>/module.md`.
+2. Verify against `medicore-be/src`, migrations, and tests.
 
-1. During Phase 0, create the root documentation structure, AI
-   instruction file, module documentation template, and definition of
-   done.
-2. When a module is introduced, create its `docs/modules/<module>/`
-   folder and initial documents before or alongside its first implementation.
-3. During development, update docs in the same pull request as the
-   relevant implementation change.
-4. During code review, verify that documentation matches code, tests,
-   and migrations.
-5. Before each release, review the affected module docs and root
-   architecture references for accuracy.
-6. When onboarding a new developer or AI assistant, direct them to the
-   root documentation index and require them to follow the pre-task
-   procedure.
-
-**Core rule:** MEDICORE's module documentation is the shared memory of
-the project. Developers should not need to repeatedly explain existing
-system behavior to an AI assistant or a new team member. The AI must
-read the maintained docs first, verify them against the code, and keep
-them current as part of every change.
-
-## 13.11 Per-module test documentation and test suites
-
-In addition to functional and technical documentation, every module must
-have a dedicated `tests/` folder under `docs/modules/<module>/`. This folder
-will contain the module's unit-test and regression-test specifications
-and, where appropriate, executable test files or test-case definitions.
-The purpose is to make each module's expected behavior explicit and
-repeatable, so changes can be verified without relying on a developer's
-memory.
-
-Recommended structure:
-
-```text
-docs/
-└── modules/
-    └── demographics/
-        ├── README.md
-        ├── workflows.md
-        ├── business-rules.md
-        ├── data-model.md
-        ├── api.md
-        ├── permissions.md
-        ├── ui.md
-        ├── integrations.md
-        ├── troubleshooting.md
-        ├── changelog.md
-        └── tests/
-            ├── README.md
-            ├── unit-tests.md
-            ├── regression-tests.md
-            ├── test-data.md
-            └── scenarios/
-                ├── create-demographic-request.md
-                ├── submit-for-approval.md
-                ├── approve-or-deny-request.md
-                └── concurrent-editing.md
+Cross-package changes: update BE `module.md` and FE usage in the same PR.
+Report which package docs were read and updated.
 ```
 
-The `docs/modules/<module>/tests/` folder is the module's test plan and
-test-case reference. Executable end-to-end tests live under
-`playwright-tests/`. Other automated tests should live in the locations
-supported by the project's chosen test runner and repository conventions
-(for example, colocated `*.test.ts` files or a module-level `__tests__/`
-directory). Do not store only prose test descriptions and assume that
-tests have been automated. The docs must link each documented test case
-to its executable test file, test name, or tracking issue when automation
-is not yet available.
+Keep detailed policy in this §13 and `docs/ai/documentation-rules.md`.
 
-### Required test documentation
+---
 
-- `README.md`: how to run this module's tests, prerequisites, test
-  commands, dependencies, and links to test suites.
-- `unit-tests.md`: unit-test coverage for functions, components,
-  validation, state transitions, permission policies, and other
-  isolated behavior.
-- `regression-tests.md`: scenarios that protect previously working
-  behavior, including bugs fixed in the past and interactions with
-  neighboring modules.
-- `test-data.md`: synthetic fixtures, factories, seed data, setup and
-  teardown rules. Never include real patient data or production secrets.
-- `scenarios/`: detailed test scenarios for important workflows, edge
-  cases, negative cases, and failure paths.
+## 13.10 Rollout and migration from the 10-file layout
 
-For every test case, document:
-- A unique test-case ID.
-- The behavior or requirement being verified.
-- Preconditions and required test data.
-- The steps or input.
-- The expected result.
-- The relevant role and access scope.
-- Whether it is a unit, integration, regression, or end-to-end test.
-- The automated test file/name or a clear note explaining why it is
-  currently manual.
-- The date and change/bug reference when the test was added or revised.
+**FE/BE doc split** (§3.5, §13.2): complete package-oriented migration in
+parallel with module-doc consolidation.
 
-### Test maintenance is mandatory for every change
+1. **Phase 0:** Add `medicore-be/docs/dev/testing.md` and FE testing doc;
+   root or per-package `docs/README.md` with FE/BE tables; `api/AGENTS.md`.
+2. **Per module migration:** Merge existing files into one `module.md` using the section template; move UI content to `docs/usage/`; delete empty old filenames after merge.
+3. **Remove** `docs/modules/<module>/changelog.md`—fold open items into sections; archive historical changelogs to `docs/archive/` once if needed.
+4. **Remove** `docs/modules/<module>/tests/`—move run instructions to **Testing** section + `docs/dev/testing.md`; keep scenario detail in Playwright spec comments or test names, not duplicate prose trees.
+5. **New modules:** Create `module.md` + usage guide **with** first implementation PR.
+6. **Review / release:** Reviewers check `module.md` + usage `timestamp`, not ten checkboxes.
 
-Whenever a feature is added, existing behavior is changed, a bug is
-fixed, or a refactor affects behavior, the developer or AI assistant
-must review and update the affected module's test documentation and
-automated tests in the same task.
+**Merge cheat sheet (old → new)**
 
-This includes:
+```text
+docs/modules/X/README.md           ─┐
+docs/modules/X/workflows.md        │
+docs/modules/X/business-rules.md   │
+docs/modules/X/data-model.md       ├─► docs/modules/X/module.md (sections)
+docs/modules/X/api.md              │
+docs/modules/X/permissions.md      │
+docs/modules/X/integrations.md     │
+docs/modules/X/troubleshooting.md  │
+docs/modules/X/changelog.md        ─┘   (history → git; optional archive note)
 
-1. Add unit tests for new or changed isolated logic.
-2. Add or update integration tests when database behavior, API
-   contracts, transactions, permissions, or module interactions change.
-3. Add regression tests for every fixed bug so the same defect is less
-   likely to return.
-4. Update end-to-end scenarios when a user-visible workflow or
-   multi-step process changes.
-5. Update `docs/modules/<module>/tests/` so the test plan and expected
-   behavior match the new implementation.
-6. Update the module changelog and other affected module documentation.
+docs/modules/X/ui.md               ──► docs/usage/.../X.md
+docs/modules/X/tests/**            ──► module.md § Testing + executable tests
+```
 
-Do not delete or weaken an existing test merely to make a change pass.
-If an expected behavior is intentionally changed, update the requirement,
-test case, and documentation together, and make the reason clear in the
-change description.
+---
 
-### Mandatory post-change test execution
+## 13.11 Testing: executable tests + pointers, not a docs subtree
 
-After implementing a feature, update, refactor, or bug fix, the developer
-or AI assistant must run the relevant automated tests before declaring
-the task complete.
+The old §13.11 required a large `docs/modules/<module>/tests/` folder.
+**Keep the discipline; shrink the surface:**
 
-Required execution sequence:
+| Requirement | Where it lives |
+| --- | --- |
+| How to run tests | `medicore-be/docs/dev/testing.md` + FE `docs/dev/testing.md` |
+| What covers this module | `module.md` § **Testing** (file paths, spec names, “manual until MEDICORE-###”) |
+| Unit / integration tests | Colocated `*.test.ts` or project convention |
+| E2E | `medicore-fe/playwright-tests/` with module-oriented folders |
+| Regression for bugs | Test case in code + one line in `module.md` Testing or Troubleshooting |
 
-1. Run the changed module's unit tests.
-2. Run the changed module's regression tests.
-3. Run relevant integration tests for affected APIs, database
-   operations, authorization policies, and cross-module behavior.
-4. Run relevant end-to-end tests for changed user workflows.
-5. Run the broader project test suite when the change could affect
-   shared components, shared services, authorization, database schema,
-   routing, or multiple modules.
-6. Run applicable static checks such as type checking, linting, and
-   build verification.
-7. Review failures, fix defects caused by the change, and rerun the
-   affected tests. Continue until the required checks pass or a
-   documented blocker is identified.
+After each change: add/update automated tests, update **Testing** section
+if paths change, run tests per the correct package testing doc, report commands in PR.
 
-The AI must report which commands it actually ran and the result of
-each. It must never claim that tests passed if they were not executed.
-If tests cannot run because of missing services, environment variables,
-test data, dependencies, or infrastructure, the AI must state the
-specific blocker, identify which checks remain unverified, and provide
-the exact command(s) needed to run them. A skipped test is not a passing
-test.
+**Definition of done — testing** (unchanged intent, shorter checklist):
 
-### Regression coverage expectations
+- [ ] Tests added/updated for behavior change and bug fixes.
+- [ ] `module.md` § Testing lists relevant suites.
+- [ ] Required tests **executed**; results reported; blockers named if skipped.
+- [ ] Lint/typecheck/build as configured.
 
-Regression tests must cover more than the exact happy path of the
-latest change. For each affected module, consider:
+---
 
-- Previously fixed defects and their original reproduction steps.
-- Existing successful workflows that use the changed code.
-- Role and permission boundaries, including denied access.
-- Tenant/practice and patient ownership isolation.
-- Invalid, missing, duplicate, stale, or conflicting data.
-- State transitions and attempts to repeat an action.
-- Database constraints, transaction rollback, and partial failure.
-- API validation and error responses.
-- UI loading, empty, success, validation-error, and server-error states.
-- Relevant interactions with dependent modules.
+## 13.12 Comparison: file count per module
 
-For MEDICORE, tests involving patients and clinical information must
-use synthetic data. Permission tests must verify authorization at the
-backend/API layer, not only by hiding buttons or screens in React.
+| Layout | Typical files per module |
+| --- | ---: |
+| Old MEDICORE §13 | 10 module docs + changelog + tests tree (15+) |
+| **Current §13** | **1** `module.md` + **0–1** usage guide (+ optional `api-contract.md`) |
 
-### Definition of done — expanded testing checklist
+**digits reference:** backend modules usually have **no** per-module folder;
+domains and API contracts are grouped by topic. MEDICORE keeps **one
+`module.md` per business module** because clinical boundaries and
+permissions are module-scoped—but not ten files per module.
 
-A feature, update, refactor, or bug fix is not complete until all
-applicable items are satisfied:
+---
 
-- [ ] Relevant module documentation was read before implementation.
-- [ ] Existing workflows and business rules were preserved or explicitly
-      changed with approval.
-- [ ] Unit tests were added or updated.
-- [ ] Regression tests were added or updated, including a test for each
-      bug fix.
-- [ ] Integration and end-to-end tests were updated where applicable.
-- [ ] Test-case documentation under the module's
-      `docs/modules/<module>/tests/` folder matches the implementation.
-- [ ] The changed module's unit and regression tests were executed.
-- [ ] Relevant integration and end-to-end tests were executed.
-- [ ] Broader project tests were executed when the impact warrants it.
-- [ ] Type checking, linting, and build checks were run where configured.
-- [ ] All required checks passed, or remaining blockers are explicitly
-      documented and the task is not represented as fully verified.
-- [ ] Module docs and changelog were updated in the same task.
-- [ ] The pull request includes the test commands run and their results.
+**Core rule (unchanged):** Module documentation is shared memory. Humans
+should not re-explain behavior in chat; AI reads **`module.md` and usage
+guides** first, verifies against code, and updates those files in the same
+task as the code.
 
-### AI instructions for testing
-
-Add these requirements to the repository's `AGENTS.md` or equivalent
-AI instruction file:
-
-> Before changing a module, read its documentation and its
-> `docs/modules/<module>/tests/` folder. Identify the existing unit, regression,
-> integration, and end-to-end tests relevant to the task. When adding
-> functionality, changing behavior, or fixing a bug, update or add the
-> appropriate automated tests and test-case documentation. After the
-> implementation is complete, run the changed module's unit and
-> regression tests, plus relevant integration and end-to-end tests.
-> Run broader project checks when shared functionality or multiple
-> modules may be affected. Do not report a test as passing unless you
-> actually ran it and observed a successful result. If a test cannot be
-> run, state why and identify it as unverified. Update module docs,
-> tests, and changelog in the same task.
-
-**Core rule:** Every code change must be accompanied by the appropriate
-test changes, and every required test must be executed after the change.
-The goal is not only to confirm that the new feature or fix works, but
-also to detect unintended side effects and prevent previously working
-MEDICORE functionality from breaking.
+*Derived from digits monorepo practices: separate packages `digitsv2/` +
+`digitsv2-be/` with split documentation. MEDICORE uses `medicore-fe/` +
+`medicore-be/` (§3.5); see §13.2 for transitional paths until rename.*

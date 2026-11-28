@@ -1,7 +1,8 @@
 # System overview
 
 **Last updated:** 2026-11-28  
-**Status:** Planned — landing implemented; API/DB not yet in repo
+**Status:** Phase 1–4 baseline — separate FE + `api/` (BE); normative names
+`medicore-fe/` + `medicore-be/` in [plan §3.5](../../MEDICORE-implementation-plan.md#35-repository-layout-separate-frontend-and-backend-packages)
 
 ## Logical architecture
 
@@ -10,7 +11,7 @@ React + TypeScript (Vite)
         │
         │ HTTPS / JSON /api/v1
         ▼
-Backend application (framework TBD)
+Hono API (`api/`)
   ├── Authentication
   ├── Authorization / policy
   ├── Domain services (patients, practices, clinical, …)

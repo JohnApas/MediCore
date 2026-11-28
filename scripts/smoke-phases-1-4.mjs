@@ -1,0 +1,206 @@
+/**
+ * API smoke test for Phases 1–4 (matches docs/usage/00-access.md).
+ * Usage: node scripts/smoke-phases-1-4.mjs [baseUrl]
+ */
+const BASE = process.argv[2] ?? "http://localhost:3000";
+
+const ts = Date.now();
+const doctorEmail = `smoke.doctor.${ts}@example.test`;
+const staffEmail = `smoke.staff.${ts}@example.test`;
+const password = "SmokeTest1234!";
+
+/** @type {Map<string, string>} */
+const cookies = new Map();
+
+function getCookieHeader() {
+  if (cookies.size === 0) return "";
+  return [...cookies.entries()].map(([k, v]) => `${k}=${v}`).join("; ");
+}
+
+function absorbSetCookie(res) {
+  const raw = res.headers.getSetCookie?.() ?? [];
+  for (const line of raw) {
+    const part = line.split(";")[0];
+    const eq = part.indexOf("=");
+    if (eq > 0) {
+      cookies.set(part.slice(0, eq).trim(), part.slice(eq + 1).trim());
+    }
+  }
+  const single = res.headers.get("set-cookie");
+  if (single && raw.length === 0) {
+    const part = single.split(";")[0];
+    const eq = part.indexOf("=");
+    if (eq > 0) cookies.set(part.slice(0, eq).trim(), part.slice(eq + 1).trim());
+  }
+}
+
+async function api(method, path, { json, expectStatus } = {}) {
+  const headers = { Accept: "application/json" };
+  if (json !== undefined) headers["Content-Type"] = "application/json";
+  const ch = getCookieHeader();
+  if (ch) headers.Cookie = ch;
+
+  const res = await fetch(`${BASE}${path}`, {
+    method,
+    headers,
+    body: json !== undefined ? JSON.stringify(json) : undefined,
+  });
+  absorbSetCookie(res);
+
+  const text = await res.text();
+  let body;
+  try {
+    body = text ? JSON.parse(text) : null;
+  } catch {
+    body = { raw: text };
+  }
+
+  if (expectStatus !== undefined && res.status !== expectStatus) {
+    throw new Error(`${method} ${path} expected ${expectStatus}, got ${res.status}: ${text}`);
+  }
+  if (!res.ok && expectStatus === undefined) {
+    throw new Error(`${method} ${path} failed ${res.status}: ${text}`);
+  }
+  return { status: res.status, body };
+}
+
+function data(res) {
+  return res.body?.data ?? res.body;
+}
+
+async function main() {
+  const steps = [];
+  const ok = (name) => {
+    steps.push({ name, ok: true });
+    console.log(`✓ ${name}`);
+  };
+
+  await api("GET", "/health");
+  ok("health");
+
+  await api("POST", "/api/v1/auth/register", {
+    json: {
+      email: doctorEmail,
+      password,
+      firstName: "Smoke",
+      lastName: "Doctor",
+      accountType: "doctor",
+      licenseNumber: `LIC-${ts}`,
+    },
+    expectStatus: 201,
+  });
+  ok("register doctor");
+
+  const meDoc = await api("GET", "/api/v1/auth/me");
+  ok("doctor session /me");
+
+  const practice = await api("POST", "/api/v1/practices", {
+    json: { name: `Smoke Clinic ${ts}` },
+    expectStatus: 201,
+  });
+  const practiceId = data(practice).practice.id;
+  ok("create practice");
+
+  const invite = await api("POST", `/api/v1/practices/${practiceId}/invitations`, {
+    json: { email: staffEmail, intendedRole: "secretary" },
+    expectStatus: 201,
+  });
+  const acceptToken = data(invite).acceptToken;
+  if (!acceptToken) throw new Error("Missing dev acceptToken from invitation");
+  ok("invite staff");
+
+  cookies.clear();
+  await api("POST", "/api/v1/auth/register", {
+    json: {
+      email: staffEmail,
+      password,
+      firstName: "Smoke",
+      lastName: "Staff",
+      accountType: "staff",
+    },
+    expectStatus: 201,
+  });
+  ok("register staff");
+
+  await api("POST", "/api/v1/invitations/accept", {
+    json: { token: acceptToken },
+    expectStatus: 200,
+  });
+  ok("accept invitation");
+
+  const patient = await api("POST", `/api/v1/practices/${practiceId}/patients`, {
+    json: {
+      firstName: "Ana",
+      lastName: "Patient",
+      dateOfBirth: "1990-01-15",
+      mobileNumber: "09171234567",
+    },
+    expectStatus: 201,
+  });
+  const patientId = data(patient).patient.id;
+  ok("register patient");
+
+  const demoReq = await api("POST", `/api/v1/patients/${patientId}/demographic-requests`, {
+    json: {
+      practiceId,
+      changes: { mobileNumber: "09179999999" },
+      changeSummary: "Smoke test mobile update",
+    },
+    expectStatus: 201,
+  });
+  const requestId = data(demoReq).request.id;
+  ok("create demographic draft");
+
+  await api("POST", `/api/v1/demographic-requests/${requestId}/submit?practiceId=${practiceId}`, {
+    json: {},
+    expectStatus: 200,
+  });
+  ok("submit demographic request");
+
+  cookies.clear();
+  await api("POST", "/api/v1/auth/login", {
+    json: { email: doctorEmail, password },
+    expectStatus: 200,
+  });
+  ok("doctor login for approval");
+
+  const inbox = await api("GET", `/api/v1/approvals/demographics?practiceId=${practiceId}`);
+  const pending = data(inbox).requests ?? [];
+  if (!pending.some((r) => r.id === requestId)) {
+    throw new Error("Request not in doctor approval inbox");
+  }
+  ok("approval inbox");
+
+  await api("POST", `/api/v1/demographic-requests/${requestId}/approve?practiceId=${practiceId}`, {
+    json: { reason: "Smoke approve" },
+    expectStatus: 200,
+  });
+  ok("approve demographic request");
+
+  const patientAfter = await api("GET", `/api/v1/patients/${patientId}?practiceId=${practiceId}`);
+  if (data(patientAfter).demographics?.mobileNumber !== "09179999999") {
+    throw new Error("Approved mobile not applied");
+  }
+  ok("approved demographics on patient");
+
+  await api("GET", `/api/v1/icd10?q=I10&limit=5`);
+  ok("icd10 search");
+
+  const custom = await api("POST", "/api/v1/icd10", {
+    json: {
+      code: `ZSMOKE${String(ts).slice(-4)}`,
+      description: "Smoke custom code",
+      reason: "smoke",
+    },
+    expectStatus: 201,
+  });
+  if (!data(custom).code?.id) throw new Error("ICD-10 create failed");
+  ok("create custom icd10");
+
+  console.log("\nAll smoke steps passed (" + steps.length + ").");
+}
+
+main().catch((err) => {
+  console.error("\nSmoke FAILED:", err.message);
+  process.exit(1);
+});
