@@ -52,5 +52,5 @@ specs per plan §13.
 ## Constraints
 
 Match existing style and the five-color brand palette. Use `decimal.js` for
-money. Enforce authorization server-side. Staging-first git workflow — see
-`docs/ai/development-workflow.md`.
+money. Enforce authorization server-side. Staging-first git workflow and
+detailed commit messages — see `docs/ai/development-workflow.md`.
