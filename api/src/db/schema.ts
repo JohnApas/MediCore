@@ -319,19 +319,127 @@ export const icd10ChangeLogs = pgTable(
   (t) => [index("icd10_change_code_idx").on(t.icd10CodeId)],
 );
 
-export const clinicalDiagnoses = pgTable("clinical_diagnoses", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  clinicalRecordId: uuid("clinical_record_id"),
-  icd10CodeId: uuid("icd10_code_id").references(() => icd10Codes.id),
-  codeSnapshot: varchar("code_snapshot", { length: 32 }).notNull(),
-  descriptionSnapshot: text("description_snapshot").notNull(),
-  diagnosisType: varchar("diagnosis_type", { length: 32 }).notNull(),
-  notes: text("notes"),
-  createdByUserId: uuid("created_by_user_id")
-    .notNull()
-    .references(() => users.id),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const patientMedicalHistories = pgTable(
+  "patient_medical_histories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    patientId: uuid("patient_id")
+      .notNull()
+      .references(() => patientProfiles.id),
+    practiceId: uuid("practice_id")
+      .notNull()
+      .references(() => practices.id),
+    doctorId: uuid("doctor_id")
+      .notNull()
+      .references(() => doctorProfiles.id),
+    historyType: varchar("history_type", { length: 32 }).notNull(),
+    content: jsonb("content").notNull(),
+    status: varchar("status", { length: 32 }).notNull().default("active"),
+    recordedByUserId: uuid("recorded_by_user_id")
+      .notNull()
+      .references(() => users.id),
+    recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("med_hist_patient_practice_idx").on(t.patientId, t.practiceId),
+    index("med_hist_type_status_idx").on(t.historyType, t.status),
+  ],
+);
+
+export const patientMedicalHistoryChangeLogs = pgTable(
+  "patient_medical_history_change_logs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    medicalHistoryId: uuid("medical_history_id")
+      .notNull()
+      .references(() => patientMedicalHistories.id),
+    action: varchar("action", { length: 32 }).notNull(),
+    oldValues: jsonb("old_values"),
+    newValues: jsonb("new_values"),
+    changedByUserId: uuid("changed_by_user_id")
+      .notNull()
+      .references(() => users.id),
+    changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
+    reason: text("reason"),
+  },
+  (t) => [index("med_hist_change_item_idx").on(t.medicalHistoryId)],
+);
+
+export const clinicalRecords = pgTable(
+  "clinical_records",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    patientId: uuid("patient_id")
+      .notNull()
+      .references(() => patientProfiles.id),
+    practiceId: uuid("practice_id")
+      .notNull()
+      .references(() => practices.id),
+    doctorId: uuid("doctor_id")
+      .notNull()
+      .references(() => doctorProfiles.id),
+    encounterDate: timestamp("encounter_date", { withTimezone: true }).notNull(),
+    recordType: varchar("record_type", { length: 32 }).notNull(),
+    chiefComplaint: text("chief_complaint"),
+    historyOfPresentIllness: text("history_of_present_illness"),
+    physicalExamination: text("physical_examination"),
+    assessment: text("assessment"),
+    plan: text("plan"),
+    status: varchar("status", { length: 32 }).notNull().default("draft"),
+    signedByUserId: uuid("signed_by_user_id").references(() => users.id),
+    signedAt: timestamp("signed_at", { withTimezone: true }),
+    createdByUserId: uuid("created_by_user_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("clinical_records_patient_practice_idx").on(t.patientId, t.practiceId),
+    index("clinical_records_status_idx").on(t.status),
+  ],
+);
+
+export const clinicalRecordVersions = pgTable(
+  "clinical_record_versions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clinicalRecordId: uuid("clinical_record_id")
+      .notNull()
+      .references(() => clinicalRecords.id),
+    versionNumber: integer("version_number").notNull(),
+    recordSnapshot: jsonb("record_snapshot").notNull(),
+    versionType: varchar("version_type", { length: 32 }).notNull(),
+    amendmentReason: text("amendment_reason"),
+    changedByUserId: uuid("changed_by_user_id")
+      .notNull()
+      .references(() => users.id),
+    changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("clinical_record_versions_unique").on(t.clinicalRecordId, t.versionNumber),
+    index("clinical_record_versions_record_idx").on(t.clinicalRecordId),
+  ],
+);
+
+export const clinicalDiagnoses = pgTable(
+  "clinical_diagnoses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clinicalRecordId: uuid("clinical_record_id").references(() => clinicalRecords.id),
+    icd10CodeId: uuid("icd10_code_id").references(() => icd10Codes.id),
+    codeSnapshot: varchar("code_snapshot", { length: 32 }).notNull(),
+    descriptionSnapshot: text("description_snapshot").notNull(),
+    diagnosisType: varchar("diagnosis_type", { length: 32 }).notNull(),
+    notes: text("notes"),
+    createdByUserId: uuid("created_by_user_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("clinical_diagnoses_record_idx").on(t.clinicalRecordId)],
+);
 
 export const auditLogs = pgTable(
   "audit_logs",

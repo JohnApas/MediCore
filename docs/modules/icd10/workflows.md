@@ -44,4 +44,4 @@ Each change appends `icd10_change_logs` with before/after snapshots.
 
 ## Foundation for clinical records
 
-`clinical_diagnoses` table exists for Phase 5+; no clinical-record UI yet. Future diagnoses should store code/description snapshots at use time per plan.
+Phase 6 clinical records attach diagnoses via `clinical_diagnoses` with code/description snapshots at use time (see `docs/modules/clinical-records/`).

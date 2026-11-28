@@ -21,6 +21,6 @@ Env: `api/.env`. Postgres: root `docker compose up -d`.
 
 ## After changes
 
-Update API docs; run `npm run typecheck` and `npm run smoke` for Phases 1–4 flows.
+Update API docs; run `npm run typecheck` and `npm run smoke` for Phases 1–6 flows.
 
 Policy: plan §13.

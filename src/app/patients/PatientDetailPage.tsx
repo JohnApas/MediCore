@@ -69,6 +69,16 @@ export function PatientDetailPage() {
         <Button asChild size="sm" variant="secondary">
           <Link to={`/app/patients/${patientId}/link-doctor`}>Link doctor</Link>
         </Button>
+        {isDoctor && (
+          <>
+            <Button asChild size="sm" variant="secondary">
+              <Link to={`/app/patients/${patientId}/medical-history`}>Medical history</Link>
+            </Button>
+            <Button asChild size="sm" variant="secondary">
+              <Link to={`/app/patients/${patientId}/clinical-records`}>Clinical records</Link>
+            </Button>
+          </>
+        )}
       </div>
 
       <Card>

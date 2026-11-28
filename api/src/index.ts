@@ -8,8 +8,10 @@ import { jsonError } from "./lib/errors.js";
 import type { AuthBindings } from "./middleware/auth.js";
 import { approvalsRoutes } from "./routes/approvals.js";
 import { authRoutes } from "./routes/auth.js";
+import { clinicalRecordsRoutes } from "./routes/clinical-records.js";
 import { demographicsRoutes } from "./routes/demographics.js";
 import { icd10Routes } from "./routes/icd10.js";
+import { medicalHistoryRoutes } from "./routes/medical-history.js";
 import { patientRoutes } from "./routes/patients.js";
 import { practiceRoutes } from "./routes/practices.js";
 import { relationshipRoutes } from "./routes/relationships.js";
@@ -48,6 +50,8 @@ v1.route("/", relationshipRoutes());
 v1.route("/", demographicsRoutes());
 v1.route("/", approvalsRoutes());
 v1.route("/", icd10Routes());
+v1.route("/", medicalHistoryRoutes());
+v1.route("/", clinicalRecordsRoutes());
 
 app.route("/api/v1", v1);
 

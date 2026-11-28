@@ -1,5 +1,5 @@
 /**
- * API smoke test for Phases 1–4 (matches docs/usage/00-access.md).
+ * API smoke test for Phases 1–6 (matches docs/usage/00-access.md).
  * Usage: node scripts/smoke-phases-1-4.mjs [baseUrl]
  */
 const BASE = process.argv[2] ?? "http://localhost:3000";
@@ -196,6 +196,59 @@ async function main() {
   });
   if (!data(custom).code?.id) throw new Error("ICD-10 create failed");
   ok("create custom icd10");
+
+  const medHist = await api("POST", `/api/v1/patients/${patientId}/medical-history`, {
+    json: {
+      practiceId,
+      historyType: "allergy",
+      content: { substance: "Penicillin", reaction: "Rash", source: "clinician" },
+    },
+    expectStatus: 201,
+  });
+  const historyId = data(medHist).item?.id;
+  if (!historyId) throw new Error("Medical history create failed");
+  ok("create medical history");
+
+  await api("GET", `/api/v1/patients/${patientId}/medical-history?practiceId=${practiceId}`);
+  ok("list medical history (doctor)");
+
+  const encounterAt = new Date().toISOString();
+  const clinical = await api("POST", `/api/v1/patients/${patientId}/clinical-records`, {
+    json: {
+      practiceId,
+      encounterDate: encounterAt,
+      recordType: "consultation",
+      chiefComplaint: "Smoke headache",
+      diagnoses: [{ code: "R51", description: "Headache", diagnosisType: "primary" }],
+    },
+    expectStatus: 201,
+  });
+  const recordId = data(clinical).record?.id;
+  if (!recordId) throw new Error("Clinical record create failed");
+  ok("create clinical draft");
+
+  await api("POST", `/api/v1/clinical-records/${recordId}/sign`, {
+    json: { practiceId },
+    expectStatus: 200,
+  });
+  ok("sign clinical record");
+
+  cookies.clear();
+  await api("POST", "/api/v1/auth/login", {
+    json: { email: staffEmail, password },
+    expectStatus: 200,
+  });
+  ok("staff login for doctor-only checks");
+
+  await api("GET", `/api/v1/patients/${patientId}/medical-history?practiceId=${practiceId}`, {
+    expectStatus: 403,
+  });
+  ok("staff blocked from medical history");
+
+  await api("GET", `/api/v1/patients/${patientId}/clinical-records?practiceId=${practiceId}`, {
+    expectStatus: 403,
+  });
+  ok("staff blocked from clinical records");
 
   console.log("\nAll smoke steps passed (" + steps.length + ").");
 }

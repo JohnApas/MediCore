@@ -1,7 +1,7 @@
 # API conventions
 
 **Last updated:** 2026-11-28  
-**Status:** Implemented (Phase 1–4 baseline)
+**Status:** Implemented (Phase 1–6 baseline)
 
 ## Base URL
 
@@ -42,7 +42,11 @@
 | POST | `/demographic-requests/:id/approve` / `deny` | Doctor decision |
 | GET/POST/PATCH | `/icd10`, `/icd10/:id` | Search / maintain catalogue |
 | GET | `/icd10/:id/history` | Change timeline |
+| GET/POST | `/patients/:id/medical-history`, `PATCH /medical-history/:id` | Doctor-only history |
+| GET | `/medical-history/:id/history` | History item change log |
+| GET/POST | `/patients/:id/clinical-records`, `GET/PATCH /clinical-records/:id` | Doctor-only encounters |
+| POST | `/clinical-records/:id/sign`, `/clinical-records/:id/amendments` | Sign / amend |
 
-Authorization is enforced on every practice-scoped route via membership and doctor-patient relationship checks.
+Authorization is enforced on every practice-scoped route via membership and doctor-patient relationship checks. Medical history and clinical records additionally require an active doctor–patient relationship (`doctor_only`).
 
 Code: `api/src/`.

@@ -20,6 +20,9 @@ import { Icd10NewPage } from "@/app/icd10/Icd10NewPage";
 import { Icd10SearchPage } from "@/app/icd10/Icd10SearchPage";
 import { PatientDemographicsEditPage } from "@/app/patients/PatientDemographicsEditPage";
 import { PatientLinkDoctorPage } from "@/app/patients/PatientLinkDoctorPage";
+import { PatientMedicalHistoryPage } from "@/app/patients/PatientMedicalHistoryPage";
+import { ClinicalRecordsListPage } from "@/app/clinical-records/ClinicalRecordsListPage";
+import { ClinicalRecordDetailPage } from "@/app/clinical-records/ClinicalRecordDetailPage";
 
 export function AppRouter() {
   return (
@@ -55,6 +58,10 @@ export function AppRouter() {
           <Route path="patients/:patientId" element={<PatientDetailPage />} />
           <Route path="patients/:patientId/demographics/edit" element={<PatientDemographicsEditPage />} />
           <Route path="patients/:patientId/link-doctor" element={<PatientLinkDoctorPage />} />
+          <Route path="patients/:patientId/medical-history" element={<PatientMedicalHistoryPage />} />
+          <Route path="patients/:patientId/clinical-records" element={<ClinicalRecordsListPage />} />
+          <Route path="patients/:patientId/clinical-records/new" element={<ClinicalRecordDetailPage />} />
+          <Route path="clinical-records/:recordId" element={<ClinicalRecordDetailPage />} />
           <Route path="approvals/demographics" element={<DemographicApprovalsInboxPage />} />
           <Route path="approvals/demographics/:requestId" element={<DemographicApprovalReviewPage />} />
           <Route path="icd10" element={<Icd10SearchPage />} />

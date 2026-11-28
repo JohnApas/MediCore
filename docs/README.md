@@ -69,8 +69,8 @@ they do not already understand.
 | [patients/](modules/patients/) | Phase 2 | Implemented (baseline) |
 | [demographics/](modules/demographics/) | Phase 3 | Implemented (baseline) |
 | [icd10/](modules/icd10/) | Phase 4 | Implemented (baseline) |
-| [medical-history/](modules/medical-history/) | Phase 5 | Not started |
-| [clinical-records/](modules/clinical-records/) | Phase 5–6 | Not started |
+| [medical-history/](modules/medical-history/) | Phase 5 | Implemented (baseline) |
+| [clinical-records/](modules/clinical-records/) | Phase 6 | Implemented (baseline) |
 | [audit/](modules/audit/) | Cross-cutting | Not started |
 
 See [modules/README.md](modules/README.md) and plan §13.3 for the `module.md` template.

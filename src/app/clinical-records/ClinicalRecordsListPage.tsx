@@ -1,0 +1,89 @@
+import { Link, useParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useMe } from "@/hooks/use-me";
+import { usePracticeStore } from "@/stores/practice-store";
+import type { ClinicalRecord } from "@/types/clinical-record";
+import { apiRequest } from "@/utilities/api-client";
+
+export function ClinicalRecordsListPage() {
+  const { patientId = "" } = useParams();
+  const practiceId = usePracticeStore((s) => s.activePracticeId);
+  const { data: me } = useMe();
+  const isDoctor = Boolean(me?.user.doctorProfile);
+
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["clinical-records", patientId, practiceId],
+    enabled: Boolean(patientId && practiceId && isDoctor),
+    queryFn: () =>
+      apiRequest<{ records: ClinicalRecord[] }>(
+        `/api/v1/patients/${patientId}/clinical-records?practiceId=${practiceId}`,
+      ),
+  });
+
+  if (!practiceId) {
+    return <p className="text-sm text-muted-foreground">Select a practice first.</p>;
+  }
+
+  if (!isDoctor) {
+    return (
+      <div className="mx-auto max-w-xl space-y-3">
+        <p className="text-sm text-muted-foreground">
+          Clinical records are available to doctors only in this release.
+        </p>
+        <Button asChild size="sm" variant="secondary">
+          <Link to={`/app/patients/${patientId}`}>Back to patient</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  if (isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (isError) return <p className="text-sm text-medicore-blue">Unable to load clinical records.</p>;
+
+  const records = data?.records ?? [];
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold">Clinical records</h1>
+          <p className="text-sm text-muted-foreground">Encounters and consultations</p>
+        </div>
+        <div className="flex gap-2">
+          <Button asChild size="sm">
+            <Link to={`/app/patients/${patientId}/clinical-records/new`}>New encounter</Link>
+          </Button>
+          <Button asChild size="sm" variant="secondary">
+            <Link to={`/app/patients/${patientId}`}>Patient overview</Link>
+          </Button>
+        </div>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">All records</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ul className="space-y-2 text-sm">
+            {records.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-2 last:border-0">
+                <div>
+                  <p className="font-medium">{r.recordType.replace("_", " ")}</p>
+                  <p className="text-muted-foreground">
+                    {r.encounterDate.slice(0, 10)} · {r.status}
+                  </p>
+                </div>
+                <Button asChild size="sm" variant="secondary">
+                  <Link to={`/app/clinical-records/${r.id}`}>Open</Link>
+                </Button>
+              </li>
+            ))}
+            {records.length === 0 && <p className="text-muted-foreground">No clinical records yet.</p>}
+          </ul>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
