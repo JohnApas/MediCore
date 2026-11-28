@@ -1,7 +1,7 @@
 # Documentation rules (summary)
 
 **Last updated:** 2026-11-28  
-**Status:** Active summary — authoritative detail in plan §13
+**Status:** Active
 
 ## Where module docs live
 
@@ -9,13 +9,13 @@ Each business module has a folder under `docs/modules/<module>/`, not under `src
 
 **Canonical file:** `module.md` — one maintained file with sections (Purpose,
 Workflows, Business rules, Data model, API, Permissions, Integrations,
-Troubleshooting, Testing, Implementation notes). See plan §13.3 for the template.
+Troubleshooting, Testing, Implementation notes). Copy structure from any existing `module.md`.
 
 **Browser guides:** `docs/usage/<area>/<feature>.md` for operator / E2E steps.
 Agents read `docs/usage/` for UI work, not API internals inside usage guides.
 
 **Migration:** Existing multi-file folders (`README.md`, `workflows.md`, …) remain
-valid until merged into `module.md` per plan §13.10.
+should not be added; use `module.md` only (see [modules/README.md](../modules/README.md)).
 
 ## When to update
 
@@ -34,4 +34,4 @@ schema, API, permissions, or workflow changes. Bump `last_reviewed` / usage
 
 Playbook origin and MediCore mapping: [`playbook-adoption.md`](playbook-adoption.md).
 
-Full policy: [MEDICORE-implementation-plan.md §13](../../MEDICORE-implementation-plan.md).
+Historical template detail: [archive/MEDICORE-implementation-plan.md §13](../archive/MEDICORE-implementation-plan.md).

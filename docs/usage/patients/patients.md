@@ -13,9 +13,9 @@ timestamp: 2026-11-28
 
 | URL | Purpose |
 | --- | --- |
-| `/app/patients` | Practice-scoped directory |
+| `/app/patients` | Practice-scoped directory; search, status, last 30 days, pages |
 | `/app/patients/new` | Register patient; duplicate warnings while typing |
-| `/app/patients/:id` | Profile, relationships, change history |
+| `/app/patients/:id` | Profile, relationships, change history, activity |
 | `/app/patients/:id/link-doctor` | Add doctor–patient relationship |
 
 Requires active practice in header.

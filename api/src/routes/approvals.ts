@@ -9,6 +9,7 @@ import {
   snapshotToVersionInsert,
   type DemographicSnapshot,
 } from "../lib/demographics.js";
+import { canDoctorDecideDemographic } from "../lib/demographic-policy.js";
 import { ApiError } from "../lib/errors.js";
 import { assertPracticeAccess, type PracticeAccess } from "../lib/permissions.js";
 import type { AuthBindings } from "../middleware/auth.js";
@@ -132,7 +133,7 @@ export function approvalsRoutes() {
     const reason = parsed.success ? parsed.data.reason : undefined;
 
     const request = await loadRequestForDoctorReview(db, access, userId, requestId, practiceId);
-    if (request.status !== "for_approval") {
+    if (!canDoctorDecideDemographic(request.status)) {
       throw new ApiError(400, "Request is not awaiting approval", "invalid_status");
     }
     if (access.asStaff && request.submittedByUserId === userId) {
@@ -232,7 +233,7 @@ export function approvalsRoutes() {
       const access = await assertPracticeAccess(db, userId, practiceId);
 
       const request = await loadRequestForDoctorReview(db, access, userId, requestId, practiceId);
-      if (request.status !== "for_approval") {
+      if (!canDoctorDecideDemographic(request.status)) {
         throw new ApiError(400, "Request is not awaiting approval", "invalid_status");
       }
 

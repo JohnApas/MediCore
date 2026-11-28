@@ -8,8 +8,9 @@ MEDICORE is a multi-doctor clinic management and EMR platform for the Philippine
 Healthcare, intelligently connected. Staff work inside a **practice scope**;
 clinical data is doctor-only unless a later approved policy says otherwise.
 
-**Current codebase:** React landing + shared UI foundations. Backend API and
-PostgreSQL are planned; see [`MEDICORE-implementation-plan.md`](MEDICORE-implementation-plan.md).
+**Current codebase:** React app shell + `api/` (Hono, Drizzle, PostgreSQL).
+MVP modules through clinical records are implemented; remaining work is in
+[`docs/development-roadmap.md`](docs/development-roadmap.md).
 
 **Stack (frontend):** Vite, React 19, TypeScript, Tailwind v4, shadcn/ui
 (atoms / molecules / organisms / `components/ui`), React Hook Form + Zod,
@@ -79,11 +80,15 @@ public/
 
 | Source | Use when |
 | --- | --- |
-| [`MEDICORE-implementation-plan.md`](MEDICORE-implementation-plan.md) | Phased delivery, schema, roles, API map, module behavior in initial scope |
-| [`docs/design/`](docs/design/) | **New** or **project-sized** change not fully specified in the plan |
+| [`docs/development-roadmap.md`](docs/development-roadmap.md) | What to build next, pilot gates, post-MVP boundary |
+| [`docs/not-yet-done.md`](docs/not-yet-done.md) | Future backlog extracted from archived blueprint (not daily polish) |
+| [`docs/design/`](docs/design/) | **New** or **project-sized** change not on the roadmap |
 
-For phased modules (auth, patients, ICD-10, …), read **`docs/modules/<module>/`**
-when it exists, plus the implementation plan.
+For feature modules (auth, patients, ICD-10, …), read **`docs/modules/<module>/module.md`**.
+**Do not** use [`docs/archive/MEDICORE-implementation-plan.md`](docs/archive/MEDICORE-implementation-plan.md)
+for task planning, scope checks, or “is this done?” validation. Deferred blueprint
+items: [`docs/not-yet-done.md`](docs/not-yet-done.md). Schema/API truth: `docs/modules/`,
+[`docs/database/README.md`](docs/database/README.md), and `api/src/db/schema.ts`.
 
 ## Documentation map
 
@@ -93,7 +98,7 @@ when it exists, plus the implementation plan.
 | [`docs/modules/<module>/`](docs/modules/) | Workflows, API, permissions for one module |
 | [`docs/usage/00-access.md`](docs/usage/00-access.md) | Running the app locally in the browser |
 | [`docs/design/*`](docs/design/) | Implementing an **approved** design doc |
-| [`MEDICORE-implementation-plan.md`](MEDICORE-implementation-plan.md) | Phase scope, DB, security, testing policy |
+| [`docs/development-roadmap.md`](docs/development-roadmap.md) | Open work, pilot readiness, post-MVP |
 
 Module code does **not** live under `src/*/docs/`. Module docs live under
 `docs/modules/`. Optional `src/app/<module>/AGENTS.md` may only **point** to
@@ -102,13 +107,13 @@ Module code does **not** live under `src/*/docs/`. Module docs live under
 ## Agent workflow
 
 1. Read this file → [`docs/README.md`](docs/README.md) → relevant
-   `docs/modules/*` and/or the implementation plan.
+   `docs/modules/*` and/or [`docs/development-roadmap.md`](docs/development-roadmap.md).
 2. **Non-trivial / new feature:** follow **design-doc** skill
    (`.cursor/skills/design-doc/SKILL.md`): interview → size → design doc →
    **user approval** → implementation plan → code. No product code until
    approved (reading and exploring are fine).
-3. **In-plan phase work:** follow the plan and update `docs/modules/` in the
-   same change when behavior changes (plan §13).
+3. **Roadmap work:** follow [`docs/development-roadmap.md`](docs/development-roadmap.md)
+   and update `docs/modules/` in the same change when behavior changes.
 4. Small clear tasks (copy, rename, one-component fix) may skip a written design;
    still match existing patterns.
 5. Prefer small diffs. Check `package.json` before adding dependencies.
@@ -119,7 +124,7 @@ Module code does **not** live under `src/*/docs/`. Module docs live under
 ## Constraints
 
 - Never commit secrets (`.env`, credentials).
-- Never invent API contracts; use plan §7 and `docs/modules/*/api.md` when present.
+- Never invent API contracts; use `docs/modules/<module>/module.md` (API section) and `docs/api/`.
 - Synthetic data only in tests and docs — no real patient identifiers.
 - Keep documentation in sync with code for any affected module (plan §13.6–13.7).
 

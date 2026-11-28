@@ -5,6 +5,8 @@ export type PatientListItem = {
   firstName: string;
   lastName: string;
   dateOfBirth: string | null;
+  mobileNumber?: string | null;
+  createdAt?: string;
   relationshipStatus: string;
 };
 

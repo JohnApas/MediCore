@@ -1,5 +1,5 @@
 import { zValidator } from "@hono/zod-validator";
-import { and, eq, ilike, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, or } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import * as schema from "../db/schema.js";
@@ -84,6 +84,12 @@ export function patientRoutes() {
   app.get("/practices/:practiceId/patients", async (c) => {
     const practiceId = c.req.param("practiceId");
     const q = c.req.query("q")?.trim();
+    const status = c.req.query("status")?.trim();
+    const recent = c.req.query("recent") === "1";
+    const limitRaw = Number.parseInt(c.req.query("limit") ?? "25", 10);
+    const offsetRaw = Number.parseInt(c.req.query("offset") ?? "0", 10);
+    const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(limitRaw, 1), 100) : 25;
+    const offset = Number.isFinite(offsetRaw) ? Math.max(offsetRaw, 0) : 0;
     const db = c.get("db");
     const userId = c.get("userId");
     const access = await assertPracticeAccess(db, userId, practiceId);
@@ -94,7 +100,33 @@ export function patientRoutes() {
       doctorFilter = doctorIdParam;
     }
 
-    const baseQuery = db
+    const filters = [
+      eq(schema.doctorPatientRelationships.practiceId, practiceId),
+      eq(schema.doctorPatientRelationships.status, "active"),
+    ];
+    if (doctorFilter) {
+      filters.push(eq(schema.doctorPatientRelationships.doctorId, doctorFilter));
+    }
+    if (status) {
+      filters.push(eq(schema.patientProfiles.patientStatus, status));
+    }
+    if (recent) {
+      const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      filters.push(gte(schema.patientProfiles.createdAt, since));
+    }
+    if (q) {
+      const pattern = `%${q}%`;
+      const match = or(
+        ilike(schema.patientDemographicsVersions.firstName, pattern),
+        ilike(schema.patientDemographicsVersions.lastName, pattern),
+        ilike(schema.patientProfiles.patientNumber, pattern),
+        ilike(schema.patientDemographicsVersions.mobileNumber, pattern),
+      );
+      if (match) filters.push(match);
+    }
+
+    const where = and(...filters);
+    const directory = db
       .select({
         patientId: schema.patientProfiles.id,
         patientNumber: schema.patientProfiles.patientNumber,
@@ -102,6 +134,8 @@ export function patientRoutes() {
         firstName: schema.patientDemographicsVersions.firstName,
         lastName: schema.patientDemographicsVersions.lastName,
         dateOfBirth: schema.patientDemographicsVersions.dateOfBirth,
+        mobileNumber: schema.patientDemographicsVersions.mobileNumber,
+        createdAt: schema.patientProfiles.createdAt,
         relationshipStatus: schema.doctorPatientRelationships.status,
       })
       .from(schema.doctorPatientRelationships)
@@ -113,25 +147,30 @@ export function patientRoutes() {
         schema.patientDemographicsVersions,
         eq(schema.patientDemographicsVersions.id, schema.patientProfiles.currentDemographicsVersionId),
       )
-      .where(
-        and(
-          eq(schema.doctorPatientRelationships.practiceId, practiceId),
-          eq(schema.doctorPatientRelationships.status, "active"),
-          doctorFilter
-            ? eq(schema.doctorPatientRelationships.doctorId, doctorFilter)
-            : sql`true`,
-          q
-            ? or(
-                ilike(schema.patientDemographicsVersions.firstName, `%${q}%`),
-                ilike(schema.patientDemographicsVersions.lastName, `%${q}%`),
-                ilike(schema.patientProfiles.patientNumber, `%${q}%`),
-              )
-            : sql`true`,
-        ),
-      );
+      .where(where);
 
-    const patients = await baseQuery;
-    return c.json({ data: { patients } });
+    const patients = await directory.orderBy(desc(schema.patientProfiles.createdAt)).limit(limit).offset(offset);
+    const totalRows = await db
+      .select({ total: count() })
+      .from(schema.doctorPatientRelationships)
+      .innerJoin(
+        schema.patientProfiles,
+        eq(schema.patientProfiles.id, schema.doctorPatientRelationships.patientId),
+      )
+      .innerJoin(
+        schema.patientDemographicsVersions,
+        eq(schema.patientDemographicsVersions.id, schema.patientProfiles.currentDemographicsVersionId),
+      )
+      .where(where);
+
+    return c.json({
+      data: {
+        patients,
+        total: totalRows[0]?.total ?? 0,
+        limit,
+        offset,
+      },
+    });
   });
 
   app.post(

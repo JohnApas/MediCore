@@ -21,6 +21,7 @@ Agents driving the UI should follow usage guides only (no API/DB shortcuts unles
 | Patients | [patients.md](patients/patients.md) | `/app/patients` |
 | Demographics approval | [demographics.md](demographics/demographics.md) | `/app/patients/:id/demographics/edit` |
 | ICD-10 | [icd10.md](icd10/icd10.md) | `/app/icd10` |
+| Audit | [audit.md](audit/audit.md) | `/app/audit` |
 
 ## Template
 

@@ -160,3 +160,24 @@ export async function assertDoctorProfileForUser(
   }
   return profile.id;
 }
+
+/** Doctor-only clinical data (medical history, clinical records). Staff never passes. */
+export async function assertDoctorOnlyPatientAccess(
+  db: PostgresJsDatabase<typeof schema>,
+  userId: string,
+  practiceId: string,
+  patientId: string,
+): Promise<PracticeAccess & { doctorProfileId: string }> {
+  const access = await assertPracticeAccess(db, userId, practiceId);
+  if (!access.asDoctor || !access.doctorProfileId) {
+    throw new ApiError(
+      403,
+      "Medical history and clinical records are available to doctors only",
+      "doctor_only",
+    );
+  }
+  if (!(await canViewPatientInPractice(db, access, patientId))) {
+    throw new ApiError(403, "No authorized doctor-patient relationship", "forbidden");
+  }
+  return { ...access, doctorProfileId: access.doctorProfileId };
+}

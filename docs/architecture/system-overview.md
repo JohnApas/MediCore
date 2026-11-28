@@ -1,8 +1,8 @@
 # System overview
 
 **Last updated:** 2026-11-28  
-**Status:** Phase 1–4 baseline — separate FE + `api/` (BE); normative names
-`medicore-fe/` + `medicore-be/` in [plan §3.5](../../MEDICORE-implementation-plan.md#35-repository-layout-separate-frontend-and-backend-packages)
+**Status:** MVP baseline — separate FE + `api/` (BE); optional future rename
+`medicore-fe/` + `medicore-be/` ([Track C](../development-roadmap.md#track-c--foundation-and-repo-hygiene-ex-phase-0))
 
 ## Logical architecture
 
@@ -27,11 +27,12 @@ The frontend must **not** connect directly to PostgreSQL.
 
 - Module routes under `src/app/<module>/`
 - Shared UI: shadcn/ui + atomic design layers
-- Brand palette only (see plan §3.1 and `src/index.css`)
+- Brand palette only (see `src/utilities/constants/brand.ts` and `src/index.css`)
 
 ## Multi-tenancy model
 
 Access is **practice-scoped**. Staff see data only for practices they belong to.
 Clinical records are doctor-only in the initial release scope.
 
-Detail: [MEDICORE-implementation-plan.md §2–3](../../MEDICORE-implementation-plan.md).
+Roles and permissions: `api/src/lib/permissions.ts` and each
+[`docs/modules/`](../modules/) `module.md` permissions section.
