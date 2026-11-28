@@ -1,10 +1,10 @@
-import { LandingPage } from "@/app/landing/LandingPage";
+import { AppRouter } from "@/app/router";
 import { AppProviders } from "@/components/providers/app-providers";
 
 export function App() {
   return (
     <AppProviders>
-      <LandingPage />
+      <AppRouter />
     </AppProviders>
   );
 }

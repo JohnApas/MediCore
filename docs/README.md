@@ -35,7 +35,7 @@ they do not already understand.
 
 | Doc | Covers | Status |
 | --- | --- | --- |
-| [system-overview.md](architecture/system-overview.md) | Logical FE/API/DB split | Draft |
+| [system-overview.md](architecture/system-overview.md) | Logical FE/API/DB split | Implemented (Phase 1–2 API) |
 
 ### ai/
 
@@ -48,16 +48,17 @@ they do not already understand.
 
 | Doc | Covers | Status |
 | --- | --- | --- |
-| [00-access.md](usage/00-access.md) | Local dev, landing, conventions | Active (landing only) |
+| [00-access.md](usage/00-access.md) | Local dev, API + app shell | Active |
+| [authentication/workflows.md](modules/authentication/workflows.md) | Login, register, account types | Active |
 
 ### modules/
 
 | Module folder | Phase (plan) | Status |
 | --- | --- | --- |
-| [authentication/](modules/authentication/) | Phase 0–1 | Not started |
-| [practices/](modules/practices/) | Phase 1 | Not started |
-| [staff/](modules/staff/) | Phase 1 | Not started |
-| [patients/](modules/patients/) | Phase 2 | Not started |
+| [authentication/](modules/authentication/) | Phase 0–1 | Implemented (baseline) |
+| [practices/](modules/practices/) | Phase 1 | Implemented (baseline) |
+| [staff/](modules/staff/) | Phase 1 | Implemented (baseline) |
+| [patients/](modules/patients/) | Phase 2 | Implemented (baseline) |
 | [demographics/](modules/demographics/) | Phase 2–3 | Not started |
 | [icd10/](modules/icd10/) | Phase 4 | Not started |
 | [medical-history/](modules/medical-history/) | Phase 5 | Not started |
