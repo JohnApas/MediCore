@@ -1,6 +1,7 @@
 import {
   boolean,
   date,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -238,36 +239,59 @@ export const patientDemographicChangeRequests = pgTable(
   "patient_demographic_change_requests",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    patientId: uuid("patient_id")
-      .notNull()
-      .references(() => patientProfiles.id),
+    patientId: uuid("patient_id").notNull(),
     practiceId: uuid("practice_id")
       .notNull()
       .references(() => practices.id),
-    submittedByUserId: uuid("submitted_by_user_id")
-      .notNull()
-      .references(() => users.id),
-    assignedApproverDoctorId: uuid("assigned_approver_doctor_id")
-      .notNull()
-      .references(() => doctorProfiles.id),
-    baseDemographicsVersionId: uuid("base_demographics_version_id")
-      .notNull()
-      .references(() => patientDemographicsVersions.id),
+    submittedByUserId: uuid("submitted_by_user_id").notNull(),
+    assignedApproverDoctorId: uuid("assigned_approver_doctor_id").notNull(),
+    baseDemographicsVersionId: uuid("base_demographics_version_id").notNull(),
     status: varchar("status", { length: 32 }).notNull().default("draft"),
     proposedValues: jsonb("proposed_values").notNull(),
     changeSummary: text("change_summary"),
     submittedAt: timestamp("submitted_at", { withTimezone: true }),
-    reviewedByUserId: uuid("reviewed_by_user_id").references(() => users.id),
+    reviewedByUserId: uuid("reviewed_by_user_id"),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
     decisionReason: text("decision_reason"),
-    resultingVersionId: uuid("resulting_version_id").references(() => patientDemographicsVersions.id),
+    resultingVersionId: uuid("resulting_version_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
+  // Explicit FK names: generated ones exceed Postgres's 63-character identifier limit.
   (t) => [
     index("demo_change_patient_idx").on(t.patientId),
     index("demo_change_practice_status_idx").on(t.practiceId, t.status),
     index("demo_change_approver_idx").on(t.assignedApproverDoctorId, t.status),
+    foreignKey({
+      name: "demo_change_requests_patient_id_fk",
+      columns: [t.patientId],
+      foreignColumns: [patientProfiles.id],
+    }),
+    foreignKey({
+      name: "demo_change_requests_submitted_by_user_id_fk",
+      columns: [t.submittedByUserId],
+      foreignColumns: [users.id],
+    }),
+    foreignKey({
+      name: "demo_change_requests_assigned_approver_doctor_id_fk",
+      columns: [t.assignedApproverDoctorId],
+      foreignColumns: [doctorProfiles.id],
+    }),
+    foreignKey({
+      name: "demo_change_requests_base_demographics_version_id_fk",
+      columns: [t.baseDemographicsVersionId],
+      foreignColumns: [patientDemographicsVersions.id],
+    }),
+    foreignKey({
+      name: "demo_change_requests_reviewed_by_user_id_fk",
+      columns: [t.reviewedByUserId],
+      foreignColumns: [users.id],
+    }),
+    foreignKey({
+      name: "demo_change_requests_resulting_version_id_fk",
+      columns: [t.resultingVersionId],
+      foreignColumns: [patientDemographicsVersions.id],
+    }),
   ],
 );
 
@@ -275,15 +299,20 @@ export const patientDemographicChangeItems = pgTable(
   "patient_demographic_change_items",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    changeRequestId: uuid("change_request_id")
-      .notNull()
-      .references(() => patientDemographicChangeRequests.id),
+    changeRequestId: uuid("change_request_id").notNull(),
     fieldName: varchar("field_name", { length: 64 }).notNull(),
     oldValue: jsonb("old_value"),
     newValue: jsonb("new_value"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("demo_change_items_request_idx").on(t.changeRequestId)],
+  (t) => [
+    index("demo_change_items_request_idx").on(t.changeRequestId),
+    foreignKey({
+      name: "demo_change_items_change_request_id_fk",
+      columns: [t.changeRequestId],
+      foreignColumns: [patientDemographicChangeRequests.id],
+    }),
+  ],
 );
 
 export const icd10Codes = pgTable(
@@ -363,19 +392,27 @@ export const patientMedicalHistoryChangeLogs = pgTable(
   "patient_medical_history_change_logs",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    medicalHistoryId: uuid("medical_history_id")
-      .notNull()
-      .references(() => patientMedicalHistories.id),
+    medicalHistoryId: uuid("medical_history_id").notNull(),
     action: varchar("action", { length: 32 }).notNull(),
     oldValues: jsonb("old_values"),
     newValues: jsonb("new_values"),
-    changedByUserId: uuid("changed_by_user_id")
-      .notNull()
-      .references(() => users.id),
+    changedByUserId: uuid("changed_by_user_id").notNull(),
     changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
     reason: text("reason"),
   },
-  (t) => [index("med_hist_change_item_idx").on(t.medicalHistoryId)],
+  (t) => [
+    index("med_hist_change_item_idx").on(t.medicalHistoryId),
+    foreignKey({
+      name: "med_hist_change_logs_medical_history_id_fk",
+      columns: [t.medicalHistoryId],
+      foreignColumns: [patientMedicalHistories.id],
+    }),
+    foreignKey({
+      name: "med_hist_change_logs_changed_by_user_id_fk",
+      columns: [t.changedByUserId],
+      foreignColumns: [users.id],
+    }),
+  ],
 );
 
 export const clinicalRecords = pgTable(
@@ -417,9 +454,7 @@ export const clinicalRecordVersions = pgTable(
   "clinical_record_versions",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    clinicalRecordId: uuid("clinical_record_id")
-      .notNull()
-      .references(() => clinicalRecords.id),
+    clinicalRecordId: uuid("clinical_record_id").notNull(),
     versionNumber: integer("version_number").notNull(),
     recordSnapshot: jsonb("record_snapshot").notNull(),
     versionType: varchar("version_type", { length: 32 }).notNull(),
@@ -432,6 +467,11 @@ export const clinicalRecordVersions = pgTable(
   (t) => [
     uniqueIndex("clinical_record_versions_unique").on(t.clinicalRecordId, t.versionNumber),
     index("clinical_record_versions_record_idx").on(t.clinicalRecordId),
+    foreignKey({
+      name: "clinical_record_versions_clinical_record_id_fk",
+      columns: [t.clinicalRecordId],
+      foreignColumns: [clinicalRecords.id],
+    }),
   ],
 );
 

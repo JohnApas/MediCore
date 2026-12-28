@@ -124,7 +124,7 @@ routes opt in with `requireAuth({ allowPatient: true })`.
 | 500 on register via UI | API not running — `npm run dev:api` |
 | Staff has empty practices | Invitation not accepted |
 | Registered doctor/staff sees an empty sidebar and a welcome message | Account type was left on the **Patient** default |
-| `500` on register after pulling this change | Run `npm run db:push` to add `users.account_type` and `persons.gender` |
+| `500` on register after pulling this change | Database schema is behind: run `npm run db:migrate` (push-built databases: see [Database migrations](../../database/README.md#one-time-databases-built-with-dbpush)) |
 | `400` on register from a script or API client | `dateOfBirth` (`YYYY-MM-DD`, real, not future) and `gender` are now required |
 
 ## Testing
@@ -137,5 +137,5 @@ routes opt in with `requireAuth({ allowPatient: true })`.
 ## Implementation notes
 
 - `api/src/middleware/auth.ts` resolves cookie → `userId` on protected routes and blocks patient accounts unless `allowPatient` is set.
-- Existing databases: after `db:push`, older doctor rows have `account_type = 'staff'` until backfilled (`UPDATE users SET account_type = 'doctor' WHERE id IN (SELECT user_id FROM doctor_profiles)`). `/me` already reports them as `doctor`.
+- Databases created before `users.account_type` existed: after the schema update, older doctor rows have `account_type = 'staff'` until backfilled (`UPDATE users SET account_type = 'doctor' WHERE id IN (SELECT user_id FROM doctor_profiles)`). `/me` already reports them as `doctor`.
 - Revoked staff memberships fail `assertPracticeAccess` on next request (session may remain until expiry).

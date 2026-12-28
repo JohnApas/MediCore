@@ -1,7 +1,7 @@
 # Database
 
 **Last updated:** 2026-12-28  
-**Status:** Implemented (Phase 1–6 tables, 23 tables)
+**Status:** Implemented (Phase 1–6 tables, 22 tables)
 
 MediCore stores everything in one PostgreSQL database, accessed only by the
 `api/` service through Drizzle ORM. The frontend never connects to it directly.
@@ -27,7 +27,7 @@ MediCore stores everything in one PostgreSQL database, accessed only by the
 
 ```bash
 docker compose up -d     # start Postgres
-npm run db:push          # sync schema to the database
+npm run db:migrate       # apply committed migrations (api/drizzle/)
 npm run db:seed-icd10    # optional: sample ICD-10 codes
 ```
 
@@ -63,31 +63,58 @@ npm run db:seed-icd10    # optional: sample ICD-10 codes
 
 ## Migrations
 
+Schema changes ship as SQL files committed under `api/drizzle/`. Every
+environment (local, staging, production) runs the same files in order, and
+Drizzle records each applied file in `drizzle.__drizzle_migrations`.
+
+| Command | What it does |
+| --- | --- |
+| `npm run db:migrate` | Applies migrations not yet recorded on the database |
+| `npm run db:generate -- --name <change>` | Writes a new migration from the diff between `schema.ts` and the last snapshot in `api/drizzle/meta/` |
+| `npm run db:baseline` | One-time: marks `0000_baseline` as applied on a database built with `db:push` (see below) |
+| `npm run db:push` | Syncs a database straight from `schema.ts` with no history. Throwaway local experiments only |
+
+### Changing the schema
+
+1. Edit `api/src/db/schema.ts`.
+2. Run `npm run db:generate -- --name <short_change_name>`.
+3. Read the generated SQL. drizzle-kit guesses renames and data moves; edit the
+   file when a column is renamed or data must be copied (for example a `varchar`
+   to `text[]` conversion), or start from `--custom` for a hand-written migration.
+4. Run `npm run db:migrate` locally, then commit the SQL file and the `meta/` changes
+   together with the schema change.
+5. Staging and production run `npm run db:migrate` on deploy.
+
+Never edit a migration that has already been applied to staging or production;
+add a new one instead. Do not apply ad-hoc schema changes to staging or production.
+
+Foreign key names must fit PostgreSQL's 63-character identifier limit. When the
+generated name (`<table>_<column>_<ref_table>_<ref_column>_fk`) is longer, declare
+the key with `foreignKey({ name, columns, foreignColumns })` in the table's extra
+config instead of `.references()`. Otherwise Postgres truncates the name and
+`db:push` drops and re-creates the key on every run.
+
+### One-time: databases built with `db:push`
+
+`0000_baseline` creates the full schema as of 2026-12-28. Databases created
+earlier with `db:push` already have those tables, so `db:migrate` would fail on
+them. Bring each one in line with `schema.ts`, then record the baseline as applied:
+
 ```bash
-npm run db:push        # dev schema sync (drizzle-kit push)
-npm run db:migrate     # when SQL migrations exist under api/drizzle/
+npm run db:migrate-staff-roles   # only for databases created before 2026-12-28
+npm run db:push                  # last push: must end with no data-loss prompts
+npm run db:baseline              # records 0000_baseline as applied
+npm run db:migrate               # applies anything newer than the baseline
 ```
 
-There are no committed SQL migrations yet (`api/drizzle/` does not exist), so
-local databases are kept in sync with `db:push`. Generate migrations with
-`npm run db:generate -w @medicore/api` before production use.
+`db:baseline` refuses to run on an empty database (use `db:migrate` there) and
+does nothing on a database that already tracks migrations, so running it again is safe.
 
-### One-time: staff roles to role lists (2026-12-28)
-
-Databases created before 2026-12-28 store one staff role per row
-(`practice_staff_memberships.role`, `practice_invitations.intended_role`). The
-schema now uses `roles text[]` and `intended_roles text[]`. `db:push` cannot
-convert those columns without losing data, so run this first:
-
-```bash
-npm run db:migrate-staff-roles   # copies role → roles, intended_role → intended_roles
-npm run db:push
-```
-
-The script runs in one transaction and skips steps already applied, so running it
-again is safe. See [multi-role staff design](../design/2026-12-28-multi-role-staff-design.md).
-
-Do not apply ad-hoc production schema changes; commit Drizzle/sql migrations under source control.
+`db:migrate-staff-roles` converts the old single-role columns
+(`practice_staff_memberships.role`, `practice_invitations.intended_role`) into
+`roles text[]` and `intended_roles text[]`, which `db:push` cannot do without losing
+data. It runs in one transaction and skips steps already applied. See
+[multi-role staff design](../design/2026-12-28-multi-role-staff-design.md).
 
 ## Keeping these docs current
 

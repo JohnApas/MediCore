@@ -1,13 +1,13 @@
 # Pilot readiness (Phase 7)
 
-**Last updated:** 2026-11-28  
+**Last updated:** 2026-12-28  
 **Status:** In progress — engineering gates below must pass before clinic onboarding.
 
 Maps to [development roadmap](../development-roadmap.md) Track A and [security baseline](../architecture/security-baseline.md).
 
 ## Engineering gates (automated)
 
-Run with Postgres (`docker compose up -d`), `npm run db:push`, and API on `:3000`:
+Run with Postgres (`docker compose up -d`), `npm run db:migrate`, and API on `:3000`:
 
 ```bash
 npm run typecheck

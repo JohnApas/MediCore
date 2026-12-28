@@ -19,7 +19,7 @@ rows each workflow writes, and the status lifecycles, live in
 
 ## Overview
 
-All 23 tables and their domain relationships. To stay readable, this diagram
+All 22 tables and their domain relationships. To stay readable, this diagram
 leaves out the "who did it" columns (`created_by_user_id`,
 `approved_by_user_id`, `changed_by_user_id`, and so on). Those appear in the
 domain diagrams below and in [Links to `users`](#links-to-users).

@@ -7,9 +7,14 @@ Backend: Hono, Drizzle, PostgreSQL, session cookie `medicore_session`.
 ```bash
 npm run dev:api          # from repo root
 npm run typecheck        # includes API workspace
-npm run db:push
+npm run db:migrate
+npm run db:generate -- --name <change>   # after editing src/db/schema.ts
 npm run db:seed-icd10
 ```
+
+Schema changes ship as committed migrations in `api/drizzle/`; do not rely on
+`db:push` outside throwaway local databases. Workflow:
+[`docs/database/README.md`](../docs/database/README.md#migrations).
 
 Env: `api/.env`. Postgres: root `docker compose up -d`.
 

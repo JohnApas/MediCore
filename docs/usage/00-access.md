@@ -1,7 +1,7 @@
 # Local access (Phase 1–4 baseline)
 
-**Last updated:** 2026-11-28  
-**timestamp:** 2026-11-28
+**Last updated:** 2026-12-28  
+**timestamp:** 2026-12-28
 **Status:** Active
 
 Index of all browser guides: [README.md](README.md).
@@ -17,8 +17,11 @@ Index of all browser guides: [README.md](README.md).
 npm install
 cp .env.example api/.env   # adjust if needed
 docker compose up -d
-npm run db:push
+npm run db:migrate
 ```
+
+A database first set up with `db:push` needs a one-time baseline before
+`db:migrate` works; see [Database migrations](../database/README.md#one-time-databases-built-with-dbpush).
 
 ## Run
 

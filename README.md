@@ -19,7 +19,7 @@ Healthcare, intelligently connected.
 ```bash
 npm install
 docker compose up -d
-npm run db:push
+npm run db:migrate
 npm run dev:api   # terminal 1 — API :3000
 npm run dev       # terminal 2 — UI :5173
 ```

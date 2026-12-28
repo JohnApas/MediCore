@@ -1,6 +1,6 @@
 # Testing and smoke
 
-**Last updated:** 2026-11-28  
+**Last updated:** 2026-12-28  
 **Status:** Active — maps to plan §10, §13.11
 
 ## Commands
@@ -14,7 +14,7 @@ npm run smoke:security  # Phase 7 isolation / doctor-only negatives
 npm run smoke:negatives # Plan §10 essential negative cases
 ```
 
-Prerequisites for smoke scripts: `docker compose up -d`, `npm run db:push`, `npm run dev:api`.
+Prerequisites for smoke scripts: `docker compose up -d`, `npm run db:migrate`, `npm run dev:api`.
 
 ## Plan §10 coverage map
 
