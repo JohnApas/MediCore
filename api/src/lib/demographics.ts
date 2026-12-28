@@ -77,6 +77,18 @@ export function buildChangeItems(
   return items;
 }
 
+/** Field names a change request touches, for audit summaries. */
+export async function changedFieldNames(
+  db: Pick<PostgresJsDatabase<typeof schema>, "select">,
+  changeRequestId: string,
+): Promise<string[]> {
+  const rows = await db
+    .select({ fieldName: schema.patientDemographicChangeItems.fieldName })
+    .from(schema.patientDemographicChangeItems)
+    .where(eq(schema.patientDemographicChangeItems.changeRequestId, changeRequestId));
+  return rows.map((row) => row.fieldName);
+}
+
 export async function getCurrentDemographicsVersion(
   db: PostgresJsDatabase<typeof schema>,
   patientId: string,

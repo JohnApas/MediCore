@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 
 type ConfirmDialogProps = {
@@ -5,6 +6,8 @@ type ConfirmDialogProps = {
   title: string;
   message: string;
   confirmLabel?: string;
+  cancelLabel?: string;
+  confirmVariant?: "default" | "destructive";
   pending?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -15,13 +18,15 @@ export function ConfirmDialog({
   title,
   message,
   confirmLabel = "Confirm",
+  cancelLabel = "Cancel",
+  confirmVariant = "default",
   pending = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-medicore-navy/40 p-4"
       role="presentation"
@@ -40,13 +45,14 @@ export function ConfirmDialog({
         <p className="mt-2 text-sm text-muted-foreground">{message}</p>
         <div className="mt-6 flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onCancel} disabled={pending}>
-            Cancel
+            {cancelLabel}
           </Button>
-          <Button type="button" onClick={onConfirm} disabled={pending}>
+          <Button type="button" variant={confirmVariant} onClick={onConfirm} disabled={pending}>
             {confirmLabel}
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

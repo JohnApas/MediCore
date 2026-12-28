@@ -55,7 +55,7 @@ Encounters snapshot code/description at sign/amend via `clinical_diagnoses` — 
 
 ## Data model
 
-`icd10_codes`, `icd10_change_logs`. Dictionary: [docs/database/README.md](../../database/README.md).
+`icd10_codes`, `icd10_change_logs`. Dictionary: [data dictionary](../../database/data-dictionary.md#icd-10).
 
 ## API
 

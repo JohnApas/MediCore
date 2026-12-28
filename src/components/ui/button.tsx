@@ -12,6 +12,8 @@ const buttonVariants = cva(
           "bg-medicore-teal text-medicore-white shadow hover:bg-medicore-cyan",
         secondary:
           "border border-border bg-background text-medicore-navy hover:border-medicore-teal hover:text-medicore-teal",
+        destructive:
+          "bg-medicore-red text-medicore-white shadow hover:bg-medicore-red-dark focus-visible:ring-medicore-red/50",
         ghost: "text-medicore-navy hover:text-medicore-teal",
         link: "text-medicore-navy underline-offset-4 hover:text-medicore-teal",
       },

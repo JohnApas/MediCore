@@ -1,11 +1,16 @@
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { BackLink } from "@/components/atoms/back-link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { usePracticeStore } from "@/stores/practice-store";
 import type { PatientDetail } from "@/types/patient";
 import type { DemographicRequest } from "@/types/demographics";
+import { useActivePractice } from "@/hooks/use-active-practice";
 import { useMe } from "@/hooks/use-me";
 import { ApiClientError, apiRequest } from "@/utilities/api-client";
+import { GENDERS } from "@/utilities/constants/genders";
+import { ageFromBirthdate } from "@/utilities/birthday";
+import { PatientLogTrailCard, patientLogTrailQueryKey } from "./PatientLogTrailCard";
 import { Button } from "@/components/ui/button";
 
 export function PatientDetailPage() {
@@ -14,6 +19,7 @@ export function PatientDetailPage() {
   const queryClient = useQueryClient();
   const { data: me } = useMe();
   const isDoctor = Boolean(me?.user.doctorProfile);
+  const { readOnly } = useActivePractice();
 
   const { data: requestsData } = useQuery({
     queryKey: ["demographic-requests", patientId, practiceId],
@@ -31,22 +37,6 @@ export function PatientDetailPage() {
       apiRequest<PatientDetail>(`/api/v1/patients/${patientId}?practiceId=${practiceId}`),
   });
 
-  const activity = useQuery({
-    queryKey: ["patient-audit", patientId, practiceId],
-    enabled: Boolean(patientId && practiceId),
-    queryFn: () =>
-      apiRequest<{
-        entries: Array<{
-          id: string;
-          action: string;
-          entityType: string;
-          occurredAt: string;
-          reason: string | null;
-        }>;
-        scope: string;
-      }>(`/api/v1/audit-logs?practiceId=${practiceId}&patientId=${patientId}&limit=20`),
-  });
-
   const endRelationship = useMutation({
     mutationFn: (relationshipId: string) =>
       apiRequest(`/api/v1/doctor-patient-relationships/${relationshipId}/end`, {
@@ -55,6 +45,7 @@ export function PatientDetailPage() {
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["patient", patientId, practiceId] });
+      await queryClient.invalidateQueries({ queryKey: patientLogTrailQueryKey(patientId, practiceId ?? "") });
     },
   });
 
@@ -69,22 +60,29 @@ export function PatientDetailPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">
-          {demo ? `${demo.firstName} ${demo.lastName}` : data.patient.patientNumber}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {data.patient.patientNumber} · {data.patient.patientStatus}
-        </p>
+      <div className="flex items-center gap-3">
+        <BackLink to="/app/patients" label="Back to patients" />
+        <div>
+          <h1 className="text-2xl font-semibold">
+            {demo ? `${demo.firstName} ${demo.lastName}` : data.patient.patientNumber}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {data.patient.patientNumber} · {data.patient.patientStatus}
+          </p>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Button asChild size="sm">
-          <Link to={`/app/patients/${patientId}/demographics/edit`}>Edit demographics</Link>
-        </Button>
-        <Button asChild size="sm" variant="secondary">
-          <Link to={`/app/patients/${patientId}/link-doctor`}>Link doctor</Link>
-        </Button>
+        {!readOnly && (
+          <>
+            <Button asChild size="sm">
+              <Link to={`/app/patients/${patientId}/demographics/edit`}>Edit demographics</Link>
+            </Button>
+            <Button asChild size="sm" variant="secondary">
+              <Link to={`/app/patients/${patientId}/link-doctor`}>Link doctor</Link>
+            </Button>
+          </>
+        )}
         {isDoctor && (
           <>
             <Button asChild size="sm" variant="secondary">
@@ -103,9 +101,19 @@ export function PatientDetailPage() {
         </CardHeader>
         <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
           <p>
-            <span className="text-muted-foreground">DOB</span>
+            <span className="text-muted-foreground">Birthdate</span>
             <br />
             {demo?.dateOfBirth ?? "—"}
+          </p>
+          <p>
+            <span className="text-muted-foreground">Age</span>
+            <br />
+            {ageFromBirthdate(demo?.dateOfBirth) ?? "—"}
+          </p>
+          <p>
+            <span className="text-muted-foreground">Sex</span>
+            <br />
+            {GENDERS.find((g) => g.value === data?.patient.gender)?.label ?? "—"}
           </p>
           <p>
             <span className="text-muted-foreground">Mobile</span>
@@ -118,9 +126,9 @@ export function PatientDetailPage() {
             {demo?.email ?? "—"}
           </p>
           <p>
-            <span className="text-muted-foreground">Location</span>
+            <span className="text-muted-foreground">Address</span>
             <br />
-            {[demo?.cityMunicipality, demo?.province].filter(Boolean).join(", ") || "—"}
+            {[demo?.addressLine1, demo?.cityMunicipality, demo?.province].filter(Boolean).join(", ") || "—"}
           </p>
         </CardContent>
       </Card>
@@ -144,27 +152,7 @@ export function PatientDetailPage() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Activity</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {activity.isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
-          <ul className="space-y-2 text-sm">
-            {(activity.data?.entries ?? []).map((entry) => (
-              <li key={entry.id} className="flex justify-between gap-3 border-b border-border pb-2 last:border-0">
-                <span>
-                  {entry.action} · {entry.entityType.replaceAll("_", " ")}
-                </span>
-                <span className="text-muted-foreground">{entry.occurredAt.slice(0, 16).replace("T", " ")}</span>
-              </li>
-            ))}
-            {!activity.isLoading && (activity.data?.entries.length ?? 0) === 0 && (
-              <p className="text-muted-foreground">No activity recorded for this patient in your scope.</p>
-            )}
-          </ul>
-        </CardContent>
-      </Card>
+      <PatientLogTrailCard patientId={patientId} practiceId={practiceId} isDoctor={isDoctor} />
 
       <Card>
         <CardHeader>

@@ -1,6 +1,6 @@
 # MEDICORE development roadmap
 
-**Last updated:** 2026-11-28  
+**Last updated:** 2026-12-28  
 **Status:** Active — sole execution plan for agents and engineers
 
 MVP feature delivery from the old blueprint is **shipped**; polish and extension
@@ -17,6 +17,7 @@ For **current** API and workflows, prefer `docs/modules/<module>/module.md` and
 | Area | Status | Notes |
 | --- | --- | --- |
 | Auth, sessions, practice scope | Done | Email verification stubbed |
+| Patient accounts (register + welcome page) | Done | Default account type; no clinic access; not linked to patient records |
 | Practices, staff invites, roles | Done | In-app accept/decline by email (no outbound invite email) |
 | Patients, relationships, duplicates | Done | Portal link not implemented |
 | Demographics draft → approve/deny | Done | See business-rules ADR for edge cases |
@@ -88,7 +89,7 @@ MVP scope boundaries are frozen in
 | Audit UI | Low | Filters, pagination hardening; export if required for pilot |
 | Membership revoked → in-flight demographic requests | Low | Documented gap in business-rules ADR; decide cancel vs orphan |
 | Pharmacist role | Defer | No dedicated workflows in MVP |
-| Patient portal account linking | Post-MVP | Explicitly excluded from MVP decisions doc |
+| Patient portal account linking | Post-MVP | Patient accounts exist (welcome page only); linking to `patient_profiles` still excluded |
 
 **Known traps:** [`docs/usage/known-issues.md`](usage/known-issues.md)
 
@@ -113,7 +114,7 @@ MVP scope boundaries are frozen in
 
 Unless product re-prioritizes, treat these as **out of scope**:
 
-- Patient portal (demographic self-service with doctor approval)
+- Patient portal beyond the welcome page (record linking, demographic self-service with doctor approval)
 - Appointments / scheduling automation
 - Billing and payments
 - Pharmacy dispensing workflows

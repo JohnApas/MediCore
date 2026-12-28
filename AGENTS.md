@@ -59,8 +59,18 @@ public/
 ### Key patterns
 
 - **Brand colors only:** teal `#36746E`, cyan `#418FAF`, blue `#3762E3`, navy
-  `#101729`, white `#F9FAFC` — no extra palette hues (see plan §3.1).
+  `#101729`, white `#F9FAFC`, plus the approved red below — no other palette hues.
+- **Red = `medicore-red`:** whenever "red" is requested, use `#B3453F`
+  (`bg-medicore-red`, hover `medicore-red-dark` `#963A35`), never Tailwind `red-*`.
+  For destructive actions (cancel, revoke, delete) use `<Button variant="destructive">`.
+- **Buttons are solid:** new buttons use a filled background with white text
+  (`<Button>` default teal, `variant="destructive"` red, or a solid brand color via
+  `className`). Do not use the outlined `secondary` variant for new buttons.
 - **Forms:** `useZodForm` + shared shadcn form controls when added.
+- **Required fields get a red `*` by default:** every required field's label
+ uses `<Label required>`; for a `<legend>` (radio groups, multi-select dates)
+ add `<RequiredMark />` from `@/components/atoms/required-mark`. Optional
+ fields get no mark. Apply this to every new or edited form without being asked.
 - **Server state:** TanStack Query in `AppProviders`.
 - **Client UI state:** Zustand (e.g. `ui-store`).
 - **Tables:** `BaseTable` — extend, do not duplicate table chrome.

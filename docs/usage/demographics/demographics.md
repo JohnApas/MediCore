@@ -13,4 +13,4 @@ timestamp: 2026-11-28
 2. Change fields → **Save draft** → **Submit for approval**.
 3. Doctor: **Approvals** inbox → review before/after → Approve or Deny (reason required on deny).
 
-Staff roles secretary/nurse/encoder can propose; only assigned doctor approves.
+Staff can propose when any of their roles is secretary, nurse, or encoder (a pharmacist who is also a secretary can); only the assigned doctor approves.

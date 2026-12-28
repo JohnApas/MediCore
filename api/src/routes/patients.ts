@@ -5,8 +5,10 @@ import { z } from "zod";
 import * as schema from "../db/schema.js";
 import { writeAudit } from "../lib/audit.js";
 import { ApiError } from "../lib/errors.js";
+import { GENDER_VALUES } from "../lib/genders.js";
 import { nextPatientNumber } from "../lib/patient-number.js";
 import {
+  assertCanMakePracticeChanges,
   assertPracticeAccess,
   canViewPatientInPractice,
   type PracticeAccess,
@@ -15,14 +17,15 @@ import type { AuthBindings } from "../middleware/auth.js";
 import { requireAuth } from "../middleware/auth.js";
 
 const registerPatientSchema = z.object({
-  firstName: z.string().min(1).max(120),
-  middleName: z.string().max(120).optional(),
-  lastName: z.string().min(1).max(120),
+  firstName: z.string().trim().min(1).max(120),
+  middleName: z.string().trim().min(1).max(120),
+  lastName: z.string().trim().min(1).max(120),
   suffix: z.string().max(32).optional(),
-  dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  mobileNumber: z.string().max(32).optional(),
-  email: z.string().email().optional(),
-  addressLine1: z.string().max(200).optional(),
+  gender: z.enum(GENDER_VALUES),
+  dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  mobileNumber: z.string().trim().min(1).max(32),
+  email: z.string().trim().email(),
+  addressLine1: z.string().trim().min(1).max(200),
   cityMunicipality: z.string().max(120).optional(),
   province: z.string().max(120).optional(),
   relationshipType: z.enum(["primary", "consulting", "referred", "other"]).default("primary"),
@@ -182,6 +185,7 @@ export function patientRoutes() {
       const db = c.get("db");
       const userId = c.get("userId");
       const access = await assertPracticeAccess(db, userId, practiceId);
+      assertCanMakePracticeChanges(access);
 
       const doctorId = await resolveLinkDoctor(db, access, body.linkDoctorId);
 
@@ -196,6 +200,7 @@ export function patientRoutes() {
             lastName: body.lastName,
             suffix: body.suffix,
             dateOfBirth: body.dateOfBirth,
+            gender: body.gender,
           })
           .returning();
 
@@ -289,8 +294,10 @@ export function patientRoutes() {
         patientStatus: schema.patientProfiles.patientStatus,
         personId: schema.patientProfiles.personId,
         userId: schema.patientProfiles.userId,
+        gender: schema.persons.gender,
       })
       .from(schema.patientProfiles)
+      .innerJoin(schema.persons, eq(schema.persons.id, schema.patientProfiles.personId))
       .where(eq(schema.patientProfiles.id, patientId))
       .limit(1);
     const patient = rows[0];

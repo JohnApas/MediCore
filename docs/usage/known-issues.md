@@ -14,6 +14,7 @@ timestamp: 2026-11-28
 | Select a practice | Patient, audit, and approval flows need the **practice switcher** in the header. |
 | Approvals nav | Visible only to users with a **doctor profile**. |
 | ICD-10 official codes | Run `npm run db:seed-icd10` for sample WHO rows. |
-| Patient portal link | Not implemented yet. |
+| Register defaults to Patient | Choose **Doctor** or **Staff** under **Account type** (first field) for clinic accounts; patients get an empty sidebar and a welcome message. |
+| Patient portal link | Patient accounts are not linked to clinic patient records yet. |
 
 Update when you confirm new browser traps.

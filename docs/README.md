@@ -1,6 +1,6 @@
 # MEDICORE documentation
 
-**Last updated:** 2026-11-28  
+**Last updated:** 2026-12-28  
 **Status:** Active index
 
 Start here. Humans and coding agents should read this before changing behavior
@@ -44,6 +44,15 @@ they do not already understand.
 | [system-overview.md](architecture/system-overview.md) | Logical FE/API/DB split; package layout notes | Implemented (transitional: root FE + `api/`) |
 | [security-baseline.md](architecture/security-baseline.md) | Pre-pilot security controls vs gaps | Active |
 | [development-roadmap.md](development-roadmap.md) | Pilot, stubs, CI, post-MVP boundary | Active |
+
+### database/
+
+| Doc | Covers | Status |
+| --- | --- | --- |
+| [README.md](database/README.md) | Engine, setup, tables by domain, design rules, migrations | Implemented |
+| [erd.md](database/erd.md) | Entity relationship diagrams (overview + per domain) | Implemented |
+| [data-dictionary.md](database/data-dictionary.md) | Every table and column, FKs, indexes, allowed values | Implemented |
+| [data-flows.md](database/data-flows.md) | Rows written per workflow; status lifecycles | Implemented |
 
 ### ai/
 
@@ -94,7 +103,7 @@ See [modules/README.md](modules/README.md) and [documentation-rules.md](ai/docum
 
 | Doc | Covers | Status |
 | --- | --- | --- |
-| _(none yet)_ | Use design-doc skill before project-sized builds | — |
+| [`2026-12-28-multi-role-staff-design.md`](design/2026-12-28-multi-role-staff-design.md) | One or more roles per staff membership; `hasAnyStaffRole` | Implemented |
 
 ## Conventions
 

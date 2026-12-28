@@ -17,6 +17,7 @@ export type PatientDetail = {
     patientStatus: string;
     personId: string;
     userId: string | null;
+    gender: string | null;
   };
   demographics: {
     id: string;
