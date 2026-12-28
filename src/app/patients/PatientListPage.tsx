@@ -1,17 +1,22 @@
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useActivePractice } from "@/hooks/use-active-practice";
 import { usePracticeStore } from "@/stores/practice-store";
 import type { PatientListItem } from "@/types/patient";
 import { apiRequest } from "@/utilities/api-client";
+import { RegisterPatientDialog } from "./RegisterPatientDialog";
 
 const PAGE_SIZE = 25;
 
 export function PatientListPage() {
   const practiceId = usePracticeStore((s) => s.activePracticeId);
+  const { readOnly } = useActivePractice();
+  const [registering, setRegistering] = useState(false);
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
   const status = params.get("status") ?? "";
@@ -71,10 +76,13 @@ export function PatientListPage() {
           <h1 className="text-2xl font-semibold">Patient directory</h1>
           <p className="text-sm text-muted-foreground">Scoped to your active practice.</p>
         </div>
-        <Button asChild>
-          <Link to="/app/patients/new">Register patient</Link>
-        </Button>
+        {!readOnly && (
+          <Button type="button" onClick={() => setRegistering(true)}>
+            Register patient
+          </Button>
+        )}
       </div>
+      {registering && <RegisterPatientDialog practiceId={practiceId} onClose={() => setRegistering(false)} />}
 
       <form
         className="grid gap-4 md:grid-cols-4"
@@ -129,9 +137,12 @@ export function PatientListPage() {
         <CardContent>
           <ul className="divide-y divide-border text-sm">
             {(data?.patients ?? []).map((p) => (
-              <li key={p.patientId} className="flex items-center justify-between gap-3 py-3">
-                <div>
-                  <p className="font-medium">
+              <li key={p.patientId}>
+                <Link
+                  to={`/app/patients/${p.patientId}`}
+                  className="-mx-3 block rounded-md px-3 py-3 transition-colors hover:bg-medicore-teal/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-medicore-cyan"
+                >
+                  <p className="font-medium text-medicore-navy">
                     {p.firstName} {p.lastName}
                   </p>
                   <p className="text-muted-foreground">
@@ -140,10 +151,7 @@ export function PatientListPage() {
                     {p.mobileNumber ? ` · ${p.mobileNumber}` : ""}
                     {` · ${p.patientStatus}`}
                   </p>
-                </div>
-                <Button asChild variant="secondary" size="sm">
-                  <Link to={`/app/patients/${p.patientId}`}>Open</Link>
-                </Button>
+                </Link>
               </li>
             ))}
           </ul>

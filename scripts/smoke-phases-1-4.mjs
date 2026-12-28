@@ -84,6 +84,8 @@ async function main() {
       password,
       firstName: "Smoke",
       lastName: "Doctor",
+      dateOfBirth: "1985-04-12",
+      gender: "female",
       accountType: "doctor",
       licenseNumber: `LIC-${ts}`,
     },
@@ -102,7 +104,7 @@ async function main() {
   ok("create practice");
 
   const invite = await api("POST", `/api/v1/practices/${practiceId}/invitations`, {
-    json: { email: staffEmail, intendedRole: "secretary" },
+    json: { email: staffEmail, intendedRoles: ["secretary"] },
     expectStatus: 201,
   });
   ok("invite staff");
@@ -114,6 +116,8 @@ async function main() {
       password,
       firstName: "Smoke",
       lastName: "Staff",
+      dateOfBirth: "1992-09-03",
+      gender: "male",
       accountType: "staff",
     },
     expectStatus: 201,
@@ -129,8 +133,12 @@ async function main() {
   const patient = await api("POST", `/api/v1/practices/${practiceId}/patients`, {
     json: {
       firstName: "Ana",
+      middleName: "Reyes",
       lastName: "Patient",
+      gender: "female",
+      addressLine1: "123 Sample St, Quezon City",
       dateOfBirth: "1990-01-15",
+      email: "ana.patient@example.test",
       mobileNumber: "09171234567",
     },
     expectStatus: 201,
@@ -163,8 +171,8 @@ async function main() {
   ok("doctor login for approval");
 
   const inbox = await api("GET", `/api/v1/approvals/demographics?practiceId=${practiceId}`);
-  const pending = data(inbox).requests ?? [];
-  if (!pending.some((r) => r.id === requestId)) {
+  const inboxRequests = data(inbox).requests ?? [];
+  if (!inboxRequests.some((r) => r.id === requestId)) {
     throw new Error("Request not in doctor approval inbox");
   }
   ok("approval inbox");
@@ -180,6 +188,19 @@ async function main() {
     throw new Error("Approved mobile not applied");
   }
   ok("approved demographics on patient");
+
+  const trail = await api("GET", `/api/v1/patients/${patientId}/activity?practiceId=${practiceId}`);
+  const summaries = data(trail).entries.map((entry) => `${entry.actorName} ${entry.summary}`);
+  for (const expected of [
+    "Smoke Staff registered the patient as",
+    "Smoke Staff drafted a change to contact number",
+    "Dr. Smoke Doctor approved the change to contact number",
+  ]) {
+    if (!summaries.some((line) => line.startsWith(expected))) {
+      throw new Error(`Patient log trail missing "${expected}": ${JSON.stringify(summaries)}`);
+    }
+  }
+  ok("patient log trail");
 
   await api("GET", `/api/v1/icd10?q=I10&limit=5`);
   ok("icd10 search");

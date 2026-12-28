@@ -12,7 +12,7 @@ Healthcare, intelligently connected.
 - **Client state:** Zustand (`src/stores/ui-store.ts`)
 - **Tables:** TanStack Table via `BaseTable` (`src/components/molecules/base-table.tsx`)
 - **Icons / motion / money:** Lucide, Framer Motion, `decimal.js` (`src/utilities/money.ts`)
-- **Brand palette only:** teal, cyan, blue, navy, white (`src/index.css`)
+- **Brand palette only:** teal, cyan, blue, navy, white, and red `#B3453F` for destructive actions (`src/index.css`)
 
 ## Development
 

@@ -17,7 +17,17 @@ import {
 } from "../lib/session.js";
 import type { AuthBindings } from "../middleware/auth.js";
 import { requireAuth } from "../middleware/auth.js";
+import { GENDER_VALUES } from "../lib/genders.js";
 import { REGISTRATION_ACCOUNT_TYPE_VALUES } from "../lib/registration-account-types.js";
+
+const dateOfBirthSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD")
+  .refine((value) => {
+    const parsed = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(value);
+  }, "Not a real calendar date")
+  .refine((value) => value <= new Date().toISOString().slice(0, 10), "Date of birth cannot be in the future");
 
 const registerSchema = z.object({
   email: z.string().email().toLowerCase(),
@@ -25,6 +35,8 @@ const registerSchema = z.object({
   firstName: z.string().min(1).max(120),
   middleName: z.string().max(120).optional(),
   lastName: z.string().min(1).max(120),
+  dateOfBirth: dateOfBirthSchema,
+  gender: z.enum(GENDER_VALUES),
   accountType: z.enum(REGISTRATION_ACCOUNT_TYPE_VALUES),
   licenseNumber: z.string().min(3).max(64).optional(),
 });
@@ -69,6 +81,8 @@ export function authRoutes() {
           firstName: body.firstName,
           middleName: body.middleName,
           lastName: body.lastName,
+          dateOfBirth: body.dateOfBirth,
+          gender: body.gender,
         })
         .returning();
 
@@ -78,6 +92,7 @@ export function authRoutes() {
           personId: person.id,
           email: body.email,
           passwordHash,
+          accountType: body.accountType,
           accountStatus: "active",
           emailVerifiedAt: new Date(),
         })
@@ -171,7 +186,7 @@ export function authRoutes() {
     return c.json({ data: { ok: true } });
   });
 
-  app.get("/me", requireAuth(), async (c) => {
+  app.get("/me", requireAuth({ allowPatient: true }), async (c) => {
     const db = c.get("db");
     const userId = c.get("userId");
 
@@ -179,11 +194,14 @@ export function authRoutes() {
       .select({
         id: schema.users.id,
         email: schema.users.email,
+        accountType: schema.users.accountType,
         accountStatus: schema.users.accountStatus,
         emailVerifiedAt: schema.users.emailVerifiedAt,
         firstName: schema.persons.firstName,
         middleName: schema.persons.middleName,
         lastName: schema.persons.lastName,
+        dateOfBirth: schema.persons.dateOfBirth,
+        gender: schema.persons.gender,
         doctorProfileId: schema.doctorProfiles.id,
         licenseNumber: schema.doctorProfiles.licenseNumber,
       })
@@ -204,7 +222,7 @@ export function authRoutes() {
       .select({
         id: schema.practiceStaffMemberships.id,
         practiceId: schema.practiceStaffMemberships.practiceId,
-        role: schema.practiceStaffMemberships.role,
+        roles: schema.practiceStaffMemberships.roles,
         status: schema.practiceStaffMemberships.status,
       })
       .from(schema.practiceStaffMemberships)
@@ -220,12 +238,15 @@ export function authRoutes() {
         user: {
           id: me.id,
           email: me.email,
+          accountType: me.doctorProfileId ? "doctor" : me.accountType,
           accountStatus: me.accountStatus,
           emailVerifiedAt: me.emailVerifiedAt,
           person: {
             firstName: me.firstName,
             middleName: me.middleName,
             lastName: me.lastName,
+            dateOfBirth: me.dateOfBirth,
+            gender: me.gender,
           },
           doctorProfile: me.doctorProfileId
             ? {
@@ -263,6 +284,11 @@ export function authRoutes() {
         profileStatus: "verified",
       })
       .returning();
+
+    await db
+      .update(schema.users)
+      .set({ accountType: "doctor", updatedAt: new Date() })
+      .where(eq(schema.users.id, userId));
 
     await writeAudit(db, {
       actorUserId: userId,

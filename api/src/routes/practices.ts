@@ -5,7 +5,11 @@ import { z } from "zod";
 import * as schema from "../db/schema.js";
 import { writeAudit } from "../lib/audit.js";
 import { ApiError } from "../lib/errors.js";
-import { assertPracticeAccess, listAccessiblePracticeIds } from "../lib/permissions.js";
+import {
+  assertPracticeAccess,
+  listAccessiblePracticeIds,
+  listSuspendedStaffPracticeIds,
+} from "../lib/permissions.js";
 import type { AuthBindings } from "../middleware/auth.js";
 import { requireAuth } from "../middleware/auth.js";
 
@@ -27,7 +31,11 @@ export function practiceRoutes() {
   app.get("/", async (c) => {
     const db = c.get("db");
     const userId = c.get("userId");
-    const ids = await listAccessiblePracticeIds(db, userId);
+    const accessibleIds = await listAccessiblePracticeIds(db, userId);
+    const suspendedIds = (await listSuspendedStaffPracticeIds(db, userId)).filter(
+      (id) => !accessibleIds.includes(id),
+    );
+    const ids = [...accessibleIds, ...suspendedIds];
     if (ids.length === 0) {
       return c.json({ data: { practices: [] } });
     }
@@ -43,7 +51,12 @@ export function practiceRoutes() {
       .from(schema.practices)
       .where(inArray(schema.practices.id, ids));
 
-    return c.json({ data: { practices: rows } });
+    const practices = rows.map((row) => ({
+      ...row,
+      accessStatus: suspendedIds.includes(row.id) ? "suspended" : "active",
+    }));
+
+    return c.json({ data: { practices } });
   });
 
   app.post("/", zValidator("json", createPracticeSchema), async (c) => {

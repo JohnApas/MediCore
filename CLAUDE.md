@@ -58,6 +58,10 @@ blueprint items are in [`docs/not-yet-done.md`](docs/not-yet-done.md).
 
 ## Constraints
 
-Match existing style and the five-color brand palette. Use `decimal.js` for
+Match existing style and the brand palette (five colors plus approved red
+`#B3453F` / `medicore-red` — use it whenever "red" is asked for). New buttons are
+solid-filled, never the outlined `secondary` variant (see **AGENTS.md** key
+patterns). Every required form field shows a red `*` by default
+(`<Label required>` or `<RequiredMark />` in a legend) — never wait to be asked. Use `decimal.js` for
 money. Enforce authorization server-side. Staging-first git workflow and
 detailed commit messages — see `docs/ai/development-workflow.md`.

@@ -13,32 +13,36 @@
 - Session cookie `medicore_session` (HttpOnly, SameSite=Lax).
 - Send credentials on every browser request (`credentials: "include"`).
 - Unauthenticated calls to protected routes return `401` with JSON `{ error: { message, code } }`.
+- Patient accounts may only call `/auth/register`, `/auth/login`, `/auth/logout`, `/auth/session-check`, and `/auth/me`.
+  Every other protected route returns `403` with code `patient_forbidden`.
 
 ## Implemented routes
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| POST | `/auth/register` | Doctor or staff self-registration |
+| POST | `/auth/register` | Patient (default in UI), doctor, or staff self-registration; requires `dateOfBirth` (`YYYY-MM-DD`) and `gender` |
 | POST | `/auth/login` | Sets session cookie |
 | POST | `/auth/logout` | Clears session |
-| GET | `/auth/me` | Account, memberships, doctor profile |
+| GET | `/auth/me` | Account (incl. `accountType`), memberships, doctor profile |
 | GET | `/auth/session-check` | `{ authenticated: boolean }` |
 | POST | `/auth/doctor-profile` | Late doctor onboarding |
 | GET/POST | `/practices` | List / create (doctor) |
 | GET/PATCH | `/practices/:practiceId` | Practice detail / settings |
 | GET | `/practices/:practiceId/doctors` | Active doctors (link patient UI) |
-| GET | `/practices/:practiceId/staff` | Staff directory |
-| GET | `/practices/:practiceId/invitations` | Open invitations (doctor) |
-| POST | `/practices/:practiceId/invitations` | Invite staff |
+| GET | `/practices/:practiceId/staff?limit=&cursor=&email=` | Staff directory, paged (default 20, max 50; `nextCursor`) |
+| GET | `/practices/:practiceId/invitations?limit=&cursor=` | Open invitations (doctor), paged (default 10, max 50; `nextCursor`) |
+| POST | `/practices/:practiceId/invitations` | Invite staff (`{ email, intendedRoles: string[] }`, one or more roles) |
 | POST | `/practices/:practiceId/invitations/:id/resend` | Reset expiry |
-| GET | `/invitations/mine` | Pending invites for signed-in email |
+| POST | `/practices/:practiceId/invitations/:id/cancel` | Withdraw open invite (doctor) |
+| GET | `/invitations/mine?limit=&cursor=` | Pending invites for signed-in email, paged (default 10, max 50; `nextCursor`) |
 | POST | `/invitations/:id/accept` | Accept in-app |
 | POST | `/invitations/:id/decline` | Decline in-app |
 | POST | `/invitations/accept` | Accept invite token (legacy) |
-| PATCH | `/staff-memberships/:id` | Role/status changes (audited) |
+| PATCH | `/staff-memberships/:id` | Roles/status changes (`{ roles?: string[], status? }`, audited) |
 | GET/POST | `/practices/:practiceId/patients` | Directory (`q`, `status`, `recent=1`, `limit`, `offset`) / register |
 | GET | `/practices/:practiceId/patients/duplicate-candidates` | Duplicate review |
 | GET | `/patients/:patientId?practiceId=` | Overview (practice-scoped) |
+| GET | `/patients/:patientId/activity?practiceId=` | Patient log trail: actor, time, plain-English summary (staff see own only) |
 | POST | `/doctor-patient-relationships` | Link doctor + patient |
 | POST | `/doctor-patient-relationships/:id/end` | End relationship |
 | POST/PATCH | `/patients/:id/demographic-requests`, `/demographic-requests/:id` | Draft demographic changes |

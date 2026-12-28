@@ -44,8 +44,9 @@ Items the blueprint listed as in-scope for pilot; core paths exist but gaps rema
 
 ### Phase 2 (patients)
 
-- [ ] **Patient portal** account linking and verification (explicitly post-MVP; blueprint noted “later”)
+- [ ] **Patient portal** account linking and verification (post-MVP; basic patient registration + welcome page shipped 2026-12-28)
 - [ ] Duplicate review UX polish (warning exists; merging still not automatic — by design)
+- [ ] **Delete / archive patient** (needs design doc). Agreed rule (2026-12-28): only doctors delete; staff who can register patients must send a delete request for a doctor to approve. Must write a `patient` audit row so it shows in the patient **Log trail**.
 
 ### Phase 3 (demographics)
 

@@ -9,16 +9,39 @@ import {
   canAmendClinicalRecord,
   canMutateClinicalDraft,
 } from "./clinical-record-policy.js";
-import { canProposeDemographicChanges, type PracticeAccess } from "./permissions.js";
+import {
+  canMakePracticeChanges,
+  canProposeDemographicChanges,
+  hasAnyStaffRole,
+  type PracticeAccess,
+} from "./permissions.js";
+import { normalizeRoles, practiceStaffRolesSchema, rolesOverlap } from "./practice-staff-roles.js";
 import { resolveAuditSearchScope } from "../routes/audit.js";
 
 function access(partial: Partial<PracticeAccess> & { practiceId: string }): PracticeAccess {
   return {
     asDoctor: false,
     asStaff: false,
+    staffRoles: [],
+    practiceActive: true,
     ...partial,
   };
 }
+
+describe("canMakePracticeChanges", () => {
+  it("blocks staff only when the practice is inactive", () => {
+    const staff = { practiceId: "p", asStaff: true, staffRoles: ["secretary"] };
+    assert.equal(canMakePracticeChanges(access(staff)), true);
+    assert.equal(canMakePracticeChanges(access({ ...staff, practiceActive: false })), false);
+  });
+
+  it("lets doctors keep working in an inactive practice", () => {
+    assert.equal(
+      canMakePracticeChanges(access({ practiceId: "p", asDoctor: true, practiceActive: false })),
+      true,
+    );
+  });
+});
 
 describe("canProposeDemographicChanges", () => {
   it("allows doctors", () => {
@@ -31,18 +54,66 @@ describe("canProposeDemographicChanges", () => {
   it("allows secretary, nurse, encoder", () => {
     for (const role of ["secretary", "nurse", "encoder"] as const) {
       assert.equal(
-        canProposeDemographicChanges(access({ practiceId: "p", asStaff: true, staffRole: role })),
+        canProposeDemographicChanges(access({ practiceId: "p", asStaff: true, staffRoles: [role] })),
         true,
       );
     }
   });
 
-  it("denies pharmacist and unknown staff roles", () => {
+  it("allows pharmacist plus secretary because secretary is allowed", () => {
     assert.equal(
-      canProposeDemographicChanges(access({ practiceId: "p", asStaff: true, staffRole: "pharmacist" })),
+      canProposeDemographicChanges(
+        access({ practiceId: "p", asStaff: true, staffRoles: ["pharmacist", "secretary"] }),
+      ),
+      true,
+    );
+  });
+
+  it("denies pharmacist alone, an empty role list, and non-members", () => {
+    assert.equal(
+      canProposeDemographicChanges(access({ practiceId: "p", asStaff: true, staffRoles: ["pharmacist"] })),
+      false,
+    );
+    assert.equal(
+      canProposeDemographicChanges(access({ practiceId: "p", asStaff: true, staffRoles: [] })),
       false,
     );
     assert.equal(canProposeDemographicChanges(access({ practiceId: "p" })), false);
+  });
+});
+
+describe("hasAnyStaffRole", () => {
+  it("requires active staff access, not just a matching role", () => {
+    assert.equal(
+      hasAnyStaffRole(access({ practiceId: "p", asStaff: false, staffRoles: ["nurse"] }), ["nurse"]),
+      false,
+    );
+    assert.equal(
+      hasAnyStaffRole(access({ practiceId: "p", asStaff: true, staffRoles: ["nurse"] }), ["nurse"]),
+      true,
+    );
+  });
+});
+
+describe("staff role lists", () => {
+  it("normalizeRoles removes duplicates and uses the fixed order", () => {
+    assert.deepEqual(normalizeRoles(["pharmacist", "secretary", "pharmacist"]), ["secretary", "pharmacist"]);
+    assert.deepEqual(normalizeRoles(["encoder", "nurse"]), ["nurse", "encoder"]);
+  });
+
+  it("schema rejects empty lists and unknown roles", () => {
+    assert.equal(practiceStaffRolesSchema.safeParse([]).success, false);
+    assert.equal(practiceStaffRolesSchema.safeParse(["doctor"]).success, false);
+    assert.deepEqual(practiceStaffRolesSchema.parse(["encoder", "secretary", "encoder"]), [
+      "secretary",
+      "encoder",
+    ]);
+  });
+
+  it("rolesOverlap is true when any role is shared", () => {
+    assert.equal(rolesOverlap(["secretary"], ["secretary"]), true);
+    assert.equal(rolesOverlap(["secretary", "nurse"], ["nurse", "encoder"]), true);
+    assert.equal(rolesOverlap(["secretary"], ["pharmacist"]), false);
   });
 });
 
@@ -85,7 +156,7 @@ describe("audit search scope", () => {
       "doctor_practice",
     );
     assert.equal(
-      resolveAuditSearchScope(access({ practiceId: "p", asStaff: true, staffRole: "secretary" })),
+      resolveAuditSearchScope(access({ practiceId: "p", asStaff: true, staffRoles: ["secretary"] })),
       "staff_own",
     );
     assert.equal(resolveAuditSearchScope(access({ practiceId: "p" })), null);

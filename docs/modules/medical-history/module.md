@@ -42,7 +42,8 @@ The history page can expand an item timeline from `GET /medical-history/:id/hist
 
 ## Data model
 
-`patient_medical_histories`, `patient_medical_history_change_logs`.
+`patient_medical_histories`, `patient_medical_history_change_logs`. Columns and the
+`content` JSON shape: [data dictionary](../../database/data-dictionary.md#medical-history).
 
 ## API
 

@@ -33,6 +33,10 @@ Denied/approved requests are immutable; open a new request to retry.
 | Secretary, nurse, encoder | Yes | Yes | No |
 | Pharmacist | No | No | No |
 
+Staff with several roles are allowed when **any** role is allowed
+(`hasAnyStaffRole` in `canProposeDemographicChanges`): Pharmacist plus Secretary may
+propose; Pharmacist alone may not.
+
 **Propose**
 
 1. User opens patient → **Edit demographics** (active practice).
@@ -67,7 +71,8 @@ Approve blocked on stale base (`409 stale_base_version`). Staff cannot approve o
 | `patient_demographics_versions` | Versioned approved snapshots |
 | `audit_logs` | `entity_type` = `demographic_request` |
 
-Column detail: [docs/database/README.md](../../database/README.md).
+Column detail: [data dictionary](../../database/data-dictionary.md#patients-and-demographics).
+Lifecycle and rows written: [data flows](../../database/data-flows.md#demographic-changes).
 
 ## API
 
@@ -101,7 +106,7 @@ Editable JSON keys: `firstName`, `middleName`, `lastName`, `suffix`, `dateOfBirt
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | Approve returns 409 | Demographics changed after draft base | Reconcile in UI; staff creates new request |
-| Pharmacist cannot edit | Role not in propose allowlist | Expected; use secretary/nurse/doctor |
+| Pharmacist cannot edit | No role in propose allowlist | Expected; a doctor can add Secretary, Nurse, or Encoder by clicking the member's row on the Staff page (**Edit roles**) |
 | Empty inbox | Not assigned approver or wrong practice | Check `assigned_approver_doctor_id` |
 
 ## Testing

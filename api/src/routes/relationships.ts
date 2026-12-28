@@ -5,7 +5,11 @@ import { z } from "zod";
 import * as schema from "../db/schema.js";
 import { writeAudit } from "../lib/audit.js";
 import { ApiError } from "../lib/errors.js";
-import { assertPracticeAccess, canViewPatientInPractice } from "../lib/permissions.js";
+import {
+  assertCanMakePracticeChanges,
+  assertPracticeAccess,
+  canViewPatientInPractice,
+} from "../lib/permissions.js";
 import type { AuthBindings } from "../middleware/auth.js";
 import { requireAuth } from "../middleware/auth.js";
 
@@ -35,6 +39,7 @@ export function relationshipRoutes() {
     if (!access.asDoctor && !access.asStaff) {
       throw new ApiError(403, "Forbidden", "forbidden");
     }
+    assertCanMakePracticeChanges(access);
 
     const doctorInPractice = await db
       .select({ id: schema.practiceDoctors.id })

@@ -56,6 +56,8 @@ async function main() {
       password,
       firstName: "Neg",
       lastName: "Doctor",
+      dateOfBirth: "1985-04-12",
+      gender: "female",
       accountType: "doctor",
       licenseNumber: `NEG-${ts}`,
     },
@@ -69,15 +71,24 @@ async function main() {
   const practiceId = data(practice).practice.id;
 
   const invite = await api("POST", `/api/v1/practices/${practiceId}/invitations`, {
-    json: { email: staffEmail, intendedRole: "secretary" },
+    json: { email: staffEmail, intendedRoles: ["secretary"] },
     expectStatus: 201,
   });
+  await api("POST", `/api/v1/practices/${practiceId}/invitations`, {
+    json: { email: staffEmail, intendedRoles: ["secretary", "nurse"] },
+    expectStatus: 409,
+  });
+  ok("duplicate open invitation with a shared role rejected");
 
   const patient = await api("POST", `/api/v1/practices/${practiceId}/patients`, {
     json: {
       firstName: "Pat",
+      middleName: "Santos",
       lastName: "Neg",
+      gender: "female",
+      addressLine1: "7 Demo Rd, Pasig City",
       dateOfBirth: "1992-03-03",
+      email: "pat.neg@example.test",
       mobileNumber: "09173334444",
     },
     expectStatus: 201,
@@ -105,6 +116,8 @@ async function main() {
       password,
       firstName: "Neg",
       lastName: "Staff",
+      dateOfBirth: "1992-09-03",
+      gender: "male",
       accountType: "staff",
     },
     expectStatus: 201,
@@ -122,6 +135,40 @@ async function main() {
   const membershipId = data(staffList).staff?.find((s) => s.email === staffEmail)?.id;
   if (!membershipId) throw new Error("Staff membership not found");
 
+  await api("POST", `/api/v1/practices/${practiceId}/invitations`, {
+    json: { email: staffEmail, intendedRoles: ["nurse"] },
+    expectStatus: 409,
+  });
+  ok("invite for existing team member rejected");
+
+  await api("PATCH", `/api/v1/staff-memberships/${membershipId}`, {
+    json: { status: "suspended" },
+    expectStatus: 200,
+  });
+  cookies.clear();
+  await api("POST", "/api/v1/auth/login", { json: { email: staffEmail, password }, expectStatus: 200 });
+  const suspendedPractices = await api("GET", "/api/v1/practices", { expectStatus: 200 });
+  const listed = data(suspendedPractices).practices.find((p) => p.id === practiceId);
+  if (listed?.accessStatus !== "suspended") throw new Error("Suspended staff should still see the practice as suspended");
+  await api("GET", `/api/v1/practices/${practiceId}/patients`, { expectStatus: 403 });
+  await api("GET", `/api/v1/patients/${patientId}?practiceId=${practiceId}`, { expectStatus: 403 });
+  await api("POST", `/api/v1/practices/${practiceId}/patients`, {
+    json: {
+      firstName: "Sus",
+      middleName: "Dela",
+      lastName: "Pended",
+      gender: "male",
+      addressLine1: "9 Demo Rd, Pasig City",
+      dateOfBirth: "1990-01-01",
+      email: "sus.pended@example.test",
+      mobileNumber: "09175556666",
+    },
+    expectStatus: 403,
+  });
+  ok("suspended staff sees the practice but no patients");
+
+  cookies.clear();
+  await api("POST", "/api/v1/auth/login", { json: { email: doctorEmail, password }, expectStatus: 200 });
   await api("PATCH", `/api/v1/staff-memberships/${membershipId}`, {
     json: { status: "revoked" },
     expectStatus: 200,
