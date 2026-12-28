@@ -46,7 +46,9 @@ Doctor-authored encounters: narrative fields, ICD-10 diagnoses with snapshots, `
 
 ## Data model
 
-`clinical_records`, `clinical_record_versions`, `clinical_diagnoses`.
+`clinical_records`, `clinical_record_versions`, `clinical_diagnoses`. Columns:
+[data dictionary](../../database/data-dictionary.md#clinical-records); rows written per step:
+[data flows](../../database/data-flows.md#clinical-records).
 
 ## API
 

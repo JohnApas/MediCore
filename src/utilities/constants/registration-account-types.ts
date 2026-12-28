@@ -9,6 +9,12 @@ import { z } from "zod";
  */
 export const REGISTRATION_ACCOUNT_TYPES = [
   {
+    value: "patient",
+    label: "Patient",
+    description: "Personal patient account. You will see a welcome page after signing in.",
+    requiresLicense: false,
+  },
+  {
     value: "doctor",
     label: "Doctor",
     description:
@@ -33,8 +39,7 @@ const valueTuple = REGISTRATION_ACCOUNT_TYPES.map((t) => t.value) as [
 
 export const registrationAccountTypeSchema = z.enum(valueTuple);
 
-export const defaultRegistrationAccountType: RegistrationAccountType =
-  REGISTRATION_ACCOUNT_TYPES[0].value;
+export const defaultRegistrationAccountType: RegistrationAccountType = "patient";
 
 export function getRegistrationAccountType(value: RegistrationAccountType) {
   return REGISTRATION_ACCOUNT_TYPES.find((t) => t.value === value);

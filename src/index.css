@@ -7,6 +7,8 @@
   --color-medicore-blue: #3762e3;
   --color-medicore-navy: #101729;
   --color-medicore-white: #f9fafc;
+  --color-medicore-red: #b3453f;
+  --color-medicore-red-dark: #963a35;
   --color-background: var(--color-medicore-white);
   --color-foreground: var(--color-medicore-navy);
   --color-primary: var(--color-medicore-teal);

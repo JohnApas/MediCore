@@ -1,28 +1,35 @@
 import { zValidator } from "@hono/zod-validator";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, ne, sql, type SQL } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Hono } from "hono";
 import { z } from "zod";
 import * as schema from "../db/schema.js";
 import { writeAudit } from "../lib/audit.js";
 import { ApiError } from "../lib/errors.js";
+import { pageQuerySchema, toPage } from "../lib/pagination.js";
 import { assertPracticeAccess } from "../lib/permissions.js";
 import { generateToken, hashToken } from "../lib/tokens.js";
 import type { AuthBindings } from "../middleware/auth.js";
 import { requireAuth } from "../middleware/auth.js";
-import { PRACTICE_STAFF_ROLE_SET, PRACTICE_STAFF_ROLE_VALUES } from "../lib/practice-staff-roles.js";
+import { practiceStaffRolesSchema, rolesOverlap } from "../lib/practice-staff-roles.js";
 
 const inviteSchema = z.object({
   email: z.string().email().toLowerCase(),
-  intendedRole: z.enum(PRACTICE_STAFF_ROLE_VALUES),
+  intendedRoles: practiceStaffRolesSchema,
 });
 
 const acceptInviteSchema = z.object({
   token: z.string().min(16),
 });
 
+const mineInvitationsQuerySchema = pageQuerySchema(10);
+const practiceInvitationsQuerySchema = pageQuerySchema(10);
+const staffQuerySchema = pageQuerySchema(20).extend({
+  email: z.string().email().toLowerCase().optional(),
+});
+
 const patchMembershipSchema = z.object({
-  role: z.enum(PRACTICE_STAFF_ROLE_VALUES).optional(),
+  roles: practiceStaffRolesSchema.optional(),
   status: z.enum(["active", "suspended", "revoked"]).optional(),
 });
 
@@ -68,7 +75,7 @@ async function acceptInviteAsUser(db: Db, userId: string, invite: OpenInvite) {
       const [updated] = await tx
         .update(schema.practiceStaffMemberships)
         .set({
-          role: invite.intendedRole,
+          roles: invite.intendedRoles,
           status: "active",
           acceptedAt: new Date(),
           updatedAt: new Date(),
@@ -82,7 +89,7 @@ async function acceptInviteAsUser(db: Db, userId: string, invite: OpenInvite) {
         .values({
           practiceId: invite.practiceId,
           userId,
-          role: invite.intendedRole,
+          roles: invite.intendedRoles,
           status: "active",
           invitedByUserId: invite.invitedByUserId,
           acceptedAt: new Date(),
@@ -102,7 +109,7 @@ async function acceptInviteAsUser(db: Db, userId: string, invite: OpenInvite) {
       entityType: "practice_staff_membership",
       entityId: row.id,
       action: "created",
-      newValues: { role: row.role, status: row.status },
+      newValues: { roles: row.roles, status: row.status },
     });
 
     return row;
@@ -113,17 +120,26 @@ export function staffRoutes() {
   const app = new Hono<AuthBindings>();
   app.use("*", requireAuth());
 
-  app.get("/practices/:practiceId/staff", async (c) => {
+  app.get("/practices/:practiceId/staff", zValidator("query", staffQuerySchema), async (c) => {
     const practiceId = c.req.param("practiceId");
+    const query = c.req.valid("query");
     const db = c.get("db");
     const userId = c.get("userId");
     await assertPracticeAccess(db, userId, practiceId);
+
+    const filters: SQL[] = [eq(schema.practiceStaffMemberships.practiceId, practiceId)];
+    if (query.email) filters.push(eq(schema.users.email, query.email));
+    if (query.cursor) {
+      filters.push(
+        sql`(${schema.practiceStaffMemberships.createdAt}, ${schema.practiceStaffMemberships.id}) < (select cursor_member.created_at, cursor_member.id from practice_staff_memberships cursor_member where cursor_member.id = ${query.cursor} and cursor_member.practice_id = ${practiceId})`,
+      );
+    }
 
     const rows = await db
       .select({
         id: schema.practiceStaffMemberships.id,
         userId: schema.practiceStaffMemberships.userId,
-        role: schema.practiceStaffMemberships.role,
+        roles: schema.practiceStaffMemberships.roles,
         status: schema.practiceStaffMemberships.status,
         acceptedAt: schema.practiceStaffMemberships.acceptedAt,
         email: schema.users.email,
@@ -133,9 +149,12 @@ export function staffRoutes() {
       .from(schema.practiceStaffMemberships)
       .innerJoin(schema.users, eq(schema.users.id, schema.practiceStaffMemberships.userId))
       .innerJoin(schema.persons, eq(schema.persons.id, schema.users.personId))
-      .where(eq(schema.practiceStaffMemberships.practiceId, practiceId));
+      .where(and(...filters))
+      .orderBy(desc(schema.practiceStaffMemberships.createdAt), desc(schema.practiceStaffMemberships.id))
+      .limit(query.limit + 1);
 
-    return c.json({ data: { staff: rows } });
+    const { items: staff, nextCursor } = toPage(rows, query.limit);
+    return c.json({ data: { staff, nextCursor } });
   });
 
   app.post("/practices/:practiceId/invitations", zValidator("json", inviteSchema), async (c) => {
@@ -150,6 +169,45 @@ export function staffRoutes() {
       throw new ApiError(403, "Only doctors can invite staff", "forbidden");
     }
 
+    const existingMembers = await db
+      .select({ id: schema.practiceStaffMemberships.id })
+      .from(schema.practiceStaffMemberships)
+      .innerJoin(schema.users, eq(schema.users.id, schema.practiceStaffMemberships.userId))
+      .where(
+        and(
+          eq(schema.practiceStaffMemberships.practiceId, practiceId),
+          eq(schema.users.email, body.email),
+          ne(schema.practiceStaffMemberships.status, "revoked"),
+        ),
+      )
+      .limit(1);
+    if (existingMembers[0]) {
+      throw new ApiError(
+        409,
+        "This person is already on the team. Edit their roles instead of sending another invitation.",
+        "already_member",
+      );
+    }
+
+    const openInvites = await db
+      .select({ intendedRoles: schema.practiceInvitations.intendedRoles })
+      .from(schema.practiceInvitations)
+      .where(
+        and(
+          eq(schema.practiceInvitations.practiceId, practiceId),
+          eq(schema.practiceInvitations.email, body.email),
+          isNull(schema.practiceInvitations.acceptedAt),
+          isNull(schema.practiceInvitations.revokedAt),
+        ),
+      );
+    if (openInvites.some((invite) => rolesOverlap(invite.intendedRoles, body.intendedRoles))) {
+      throw new ApiError(
+        409,
+        "This person already has an open invitation with one of these roles. Resend that invitation to extend it, or cancel it before inviting with different roles.",
+        "duplicate_invitation",
+      );
+    }
+
     const rawToken = generateToken();
     const tokenHash = hashToken(rawToken, env.SESSION_SECRET);
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
@@ -159,7 +217,7 @@ export function staffRoutes() {
       .values({
         practiceId,
         email: body.email,
-        intendedRole: body.intendedRole,
+        intendedRoles: body.intendedRoles,
         tokenHash,
         invitedByUserId: userId,
         expiresAt,
@@ -172,7 +230,7 @@ export function staffRoutes() {
       entityType: "practice_invitation",
       entityId: invitation.id,
       action: "created",
-      newValues: { email: body.email, role: body.intendedRole },
+      newValues: { email: body.email, roles: body.intendedRoles },
     });
 
     return c.json(
@@ -186,8 +244,9 @@ export function staffRoutes() {
     );
   });
 
-  app.get("/practices/:practiceId/invitations", async (c) => {
+  app.get("/practices/:practiceId/invitations", zValidator("query", practiceInvitationsQuerySchema), async (c) => {
     const practiceId = c.req.param("practiceId");
+    const query = c.req.valid("query");
     const db = c.get("db");
     const userId = c.get("userId");
     const access = await assertPracticeAccess(db, userId, practiceId);
@@ -195,24 +254,32 @@ export function staffRoutes() {
       throw new ApiError(403, "Only doctors can view invitations", "forbidden");
     }
 
-    const invitations = await db
+    const filters: SQL[] = [
+      eq(schema.practiceInvitations.practiceId, practiceId),
+      isNull(schema.practiceInvitations.acceptedAt),
+      isNull(schema.practiceInvitations.revokedAt),
+    ];
+    if (query.cursor) {
+      filters.push(
+        sql`(${schema.practiceInvitations.createdAt}, ${schema.practiceInvitations.id}) < (select cursor_invite.created_at, cursor_invite.id from practice_invitations cursor_invite where cursor_invite.id = ${query.cursor} and cursor_invite.practice_id = ${practiceId})`,
+      );
+    }
+
+    const rows = await db
       .select({
         id: schema.practiceInvitations.id,
         email: schema.practiceInvitations.email,
-        intendedRole: schema.practiceInvitations.intendedRole,
+        intendedRoles: schema.practiceInvitations.intendedRoles,
         expiresAt: schema.practiceInvitations.expiresAt,
         createdAt: schema.practiceInvitations.createdAt,
       })
       .from(schema.practiceInvitations)
-      .where(
-        and(
-          eq(schema.practiceInvitations.practiceId, practiceId),
-          isNull(schema.practiceInvitations.acceptedAt),
-          isNull(schema.practiceInvitations.revokedAt),
-        ),
-      );
+      .where(and(...filters))
+      .orderBy(desc(schema.practiceInvitations.createdAt), desc(schema.practiceInvitations.id))
+      .limit(query.limit + 1);
 
-    return c.json({ data: { invitations } });
+    const { items: invitations, nextCursor } = toPage(rows, query.limit);
+    return c.json({ data: { invitations, nextCursor } });
   });
 
   app.post("/practices/:practiceId/invitations/:invitationId/resend", async (c) => {
@@ -257,7 +324,7 @@ export function staffRoutes() {
       entityType: "practice_invitation",
       entityId: invite.id,
       action: "resent",
-      newValues: { email: invite.email, role: invite.intendedRole },
+      newValues: { email: invite.email, roles: invite.intendedRoles },
     });
 
     return c.json({
@@ -268,7 +335,50 @@ export function staffRoutes() {
     });
   });
 
-  app.get("/invitations/mine", async (c) => {
+  app.post("/practices/:practiceId/invitations/:invitationId/cancel", async (c) => {
+    const practiceId = c.req.param("practiceId");
+    const invitationId = c.req.param("invitationId");
+    const db = c.get("db");
+    const userId = c.get("userId");
+    const access = await assertPracticeAccess(db, userId, practiceId);
+    if (!access.asDoctor) {
+      throw new ApiError(403, "Only doctors can cancel invitations", "forbidden");
+    }
+
+    const rows = await db
+      .select()
+      .from(schema.practiceInvitations)
+      .where(
+        and(
+          eq(schema.practiceInvitations.id, invitationId),
+          eq(schema.practiceInvitations.practiceId, practiceId),
+        ),
+      )
+      .limit(1);
+    const invite = rows[0];
+    if (!invite || invite.acceptedAt || invite.revokedAt) {
+      throw new ApiError(404, "Open invitation not found", "not_found");
+    }
+
+    await db
+      .update(schema.practiceInvitations)
+      .set({ revokedAt: new Date() })
+      .where(eq(schema.practiceInvitations.id, invite.id));
+
+    await writeAudit(db, {
+      actorUserId: userId,
+      practiceId,
+      entityType: "practice_invitation",
+      entityId: invite.id,
+      action: "cancelled",
+      oldValues: { email: invite.email, roles: invite.intendedRoles },
+    });
+
+    return c.json({ data: { ok: true } });
+  });
+
+  app.get("/invitations/mine", zValidator("query", mineInvitationsQuerySchema), async (c) => {
+    const query = c.req.valid("query");
     const db = c.get("db");
     const userId = c.get("userId");
 
@@ -283,12 +393,24 @@ export function staffRoutes() {
     }
 
     const now = new Date();
-    const invitations = await db
+    const filters: SQL[] = [
+      eq(schema.practiceInvitations.email, email),
+      isNull(schema.practiceInvitations.acceptedAt),
+      isNull(schema.practiceInvitations.revokedAt),
+      gt(schema.practiceInvitations.expiresAt, now),
+    ];
+    if (query.cursor) {
+      filters.push(
+        sql`(${schema.practiceInvitations.createdAt}, ${schema.practiceInvitations.id}) < (select cursor_invite.created_at, cursor_invite.id from practice_invitations cursor_invite where cursor_invite.id = ${query.cursor} and cursor_invite.email = ${email})`,
+      );
+    }
+
+    const rows = await db
       .select({
         id: schema.practiceInvitations.id,
         practiceId: schema.practiceInvitations.practiceId,
         practiceName: schema.practices.name,
-        intendedRole: schema.practiceInvitations.intendedRole,
+        intendedRoles: schema.practiceInvitations.intendedRoles,
         expiresAt: schema.practiceInvitations.expiresAt,
         createdAt: schema.practiceInvitations.createdAt,
         invitedByFirstName: schema.persons.firstName,
@@ -298,16 +420,12 @@ export function staffRoutes() {
       .innerJoin(schema.practices, eq(schema.practices.id, schema.practiceInvitations.practiceId))
       .innerJoin(schema.users, eq(schema.users.id, schema.practiceInvitations.invitedByUserId))
       .innerJoin(schema.persons, eq(schema.persons.id, schema.users.personId))
-      .where(
-        and(
-          eq(schema.practiceInvitations.email, email),
-          isNull(schema.practiceInvitations.acceptedAt),
-          isNull(schema.practiceInvitations.revokedAt),
-          gt(schema.practiceInvitations.expiresAt, now),
-        ),
-      );
+      .where(and(...filters))
+      .orderBy(desc(schema.practiceInvitations.createdAt), desc(schema.practiceInvitations.id))
+      .limit(query.limit + 1);
 
-    return c.json({ data: { invitations } });
+    const { items: invitations, nextCursor } = toPage(rows, query.limit);
+    return c.json({ data: { invitations, nextCursor } });
   });
 
   app.post("/invitations/:invitationId/accept", async (c) => {
@@ -359,7 +477,7 @@ export function staffRoutes() {
       entityType: "practice_invitation",
       entityId: invite.id,
       action: "declined",
-      newValues: { email: invite.email, role: invite.intendedRole },
+      newValues: { email: invite.email, roles: invite.intendedRoles },
     });
 
     return c.json({ data: { ok: true } });
@@ -421,10 +539,6 @@ export function staffRoutes() {
       throw new ApiError(403, "Only doctors can change staff memberships", "forbidden");
     }
 
-    if (body.role && !PRACTICE_STAFF_ROLE_SET.has(body.role)) {
-      throw new ApiError(400, "Invalid staff role", "validation");
-    }
-
     const [updated] = await db
       .update(schema.practiceStaffMemberships)
       .set({
@@ -440,7 +554,7 @@ export function staffRoutes() {
       entityType: "practice_staff_membership",
       entityId: membershipId,
       action: "updated",
-      oldValues: { role: before.role, status: before.status },
+      oldValues: { roles: before.roles, status: before.status },
       newValues: body,
     });
 

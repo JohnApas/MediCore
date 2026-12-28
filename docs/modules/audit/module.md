@@ -26,7 +26,8 @@ Route handlers call `writeAudit` inside transactions for creates, approvals, cli
 2. API resolves scope: doctors → full practice log; staff → `actorUserId = self` only.
 3. Optional filters: `patientId`, `entityType`, cursor `before`, `limit`.
 4. Search itself writes `audit_log.searched`.
-5. UI: **Audit** in the app shell. Doctors see the practice log; staff see their own actions. Patient profiles also show a short activity list for that patient.
+5. UI: **Audit** in the app shell. Doctors see the practice log; staff see their own actions. Patient profiles show a **Log trail** card (registration, demographic changes, doctor links) via `GET /patients/:patientId/activity` — see [patients module](../patients/module.md#log-trail). Same rule: staff see only their own rows.
+6. Practice setup and team rows are also shown as plain-English sentences (actor name, practice, time) in the **Log trail** card on `/app/practices` via `GET /practice-activity` — see [practices module](../practices/module.md#log-trail). Same rule: staff see only their own rows.
 
 ## Business rules
 
@@ -35,7 +36,8 @@ Route handlers call `writeAudit` inside transactions for creates, approvals, cli
 
 ## Data model
 
-`audit_logs` — see [docs/database/README.md](../../database/README.md).
+`audit_logs` — columns and the `entity_type` → `entity_id` map in the
+[data dictionary](../../database/data-dictionary.md#audit_logs).
 
 ## API
 

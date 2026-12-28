@@ -69,6 +69,8 @@ async function main() {
       password,
       firstName: "Sec",
       lastName: "DoctorA",
+      dateOfBirth: "1985-04-12",
+      gender: "female",
       accountType: "doctor",
       licenseNumber: `LICA-${ts}`,
     },
@@ -83,14 +85,18 @@ async function main() {
   const practiceAId = data(practiceA).practice.id;
 
   const invite = await api("POST", `/api/v1/practices/${practiceAId}/invitations`, {
-    json: { email: staffEmail, intendedRole: "secretary" },
+    json: { email: staffEmail, intendedRoles: ["secretary"] },
     expectStatus: 201,
   });
   const patient = await api("POST", `/api/v1/practices/${practiceAId}/patients`, {
     json: {
       firstName: "Sec",
+      middleName: "Cruz",
       lastName: "Patient",
+      gender: "male",
+      addressLine1: "45 Test Ave, Makati City",
       dateOfBirth: "1985-06-01",
+      email: "sec.patient@example.test",
       mobileNumber: "09171112222",
     },
     expectStatus: 201,
@@ -143,6 +149,8 @@ async function main() {
       password,
       firstName: "Sec",
       lastName: "DoctorB",
+      dateOfBirth: "1979-11-30",
+      gender: "male",
       accountType: "doctor",
       licenseNumber: `LICB-${ts}`,
     },
@@ -178,6 +186,8 @@ async function main() {
       password,
       firstName: "Sec",
       lastName: "Staff",
+      dateOfBirth: "1992-09-03",
+      gender: "female",
       accountType: "staff",
     },
     expectStatus: 201,

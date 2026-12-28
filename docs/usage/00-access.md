@@ -36,10 +36,10 @@ Full **login / register** steps, account types, and error cases:
 
 Short checklist:
 
-1. Open http://localhost:5173/register — create a **doctor** account (license required).
+1. Open http://localhost:5173/register — set **Account type** (first field, defaults to **Patient**) to **Doctor**, fill in name, birthday, gender, email, password, and PRC license, then create the account.
 2. Sign in → **Practices** → create a practice.
 3. **Staff** → invite a secretary by the email they will use to register.
-4. Register a **staff** account with that email → sidebar **Invitations** → **Accept**.
+4. Register a **staff** account with that email → **Practices** → **Practice invitations** card on the right → **Accept**.
 5. Switch practice in the header → **Patients** → register a patient; review duplicate warnings.
 6. **Edit demographics** on a patient → save draft → submit for approval; as doctor, open **Approvals** and approve.
 7. Run `npm run db:seed-icd10` then open **ICD-10** to search; doctors can add custom codes.

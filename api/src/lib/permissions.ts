@@ -2,13 +2,16 @@ import { and, eq, or } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import * as schema from "../db/schema.js";
 import { ApiError } from "./errors.js";
+import type { PracticeStaffRole } from "./practice-staff-roles.js";
 
 export type PracticeAccess = {
   practiceId: string;
   asDoctor: boolean;
   asStaff: boolean;
-  staffRole?: string;
+  /** Roles on the active staff membership; empty when the user is not staff here. */
+  staffRoles: string[];
   doctorProfileId?: string;
+  practiceActive: boolean;
 };
 
 export async function assertPracticeAccess(
@@ -35,7 +38,7 @@ export async function assertPracticeAccess(
 
   const staffRows = await db
     .select({
-      role: schema.practiceStaffMemberships.role,
+      roles: schema.practiceStaffMemberships.roles,
     })
     .from(schema.practiceStaffMemberships)
     .where(
@@ -51,16 +54,46 @@ export async function assertPracticeAccess(
   const asStaff = staffRows.length > 0;
 
   if (!asDoctor && !asStaff) {
+    const suspendedIds = await listSuspendedStaffPracticeIds(db, userId);
+    if (suspendedIds.includes(practiceId)) {
+      throw new ApiError(
+        403,
+        "Your access to this practice is suspended. A doctor must reactivate you before you can view or work with its patients.",
+        "staff_suspended",
+      );
+    }
     throw new ApiError(403, "You do not have access to this practice", "practice_forbidden");
   }
+
+  const practiceRows = await db
+    .select({ status: schema.practices.status })
+    .from(schema.practices)
+    .where(eq(schema.practices.id, practiceId))
+    .limit(1);
 
   return {
     practiceId,
     asDoctor,
     asStaff,
-    staffRole: staffRows[0]?.role,
+    staffRoles: staffRows[0]?.roles ?? [],
     doctorProfileId: doctorRows[0]?.doctorId,
+    practiceActive: practiceRows[0]?.status !== "inactive",
   };
+}
+
+/** Staff of an inactive practice keep read access but cannot change anything. Doctors are unaffected. */
+export function canMakePracticeChanges(access: PracticeAccess): boolean {
+  return access.asDoctor || access.practiceActive;
+}
+
+export function assertCanMakePracticeChanges(access: PracticeAccess): void {
+  if (!canMakePracticeChanges(access)) {
+    throw new ApiError(
+      403,
+      "This practice is inactive. Staff can view records but cannot make changes.",
+      "practice_inactive",
+    );
+  }
 }
 
 export async function listAccessiblePracticeIds(
@@ -89,6 +122,23 @@ export async function listAccessiblePracticeIds(
   for (const r of doctorPracticeIds) ids.add(r.practiceId);
   for (const r of staffPracticeIds) ids.add(r.practiceId);
   return [...ids];
+}
+
+/** Practices where the user's staff membership is suspended: listed for them, but every practice-scoped route refuses access. */
+export async function listSuspendedStaffPracticeIds(
+  db: PostgresJsDatabase<typeof schema>,
+  userId: string,
+): Promise<string[]> {
+  const rows = await db
+    .select({ practiceId: schema.practiceStaffMemberships.practiceId })
+    .from(schema.practiceStaffMemberships)
+    .where(
+      and(
+        eq(schema.practiceStaffMemberships.userId, userId),
+        eq(schema.practiceStaffMemberships.status, "suspended"),
+      ),
+    );
+  return rows.map((r) => r.practiceId);
 }
 
 export async function canViewPatientInPractice(
@@ -133,16 +183,18 @@ export async function canViewPatientInPractice(
   return false;
 }
 
+/** True when the user is active staff here and holds at least one of `allowed`. */
+export function hasAnyStaffRole(
+  access: PracticeAccess,
+  allowed: readonly PracticeStaffRole[],
+): boolean {
+  if (!access.asStaff) return false;
+  return access.staffRoles.some((role) => (allowed as readonly string[]).includes(role));
+}
+
 export function canProposeDemographicChanges(access: PracticeAccess): boolean {
   if (access.asDoctor) return true;
-  if (access.asStaff && access.staffRole) {
-    return (
-      access.staffRole === "secretary" ||
-      access.staffRole === "nurse" ||
-      access.staffRole === "encoder"
-    );
-  }
-  return false;
+  return hasAnyStaffRole(access, ["secretary", "nurse", "encoder"]);
 }
 
 export async function assertDoctorProfileForUser(

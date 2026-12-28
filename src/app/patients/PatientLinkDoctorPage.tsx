@@ -1,9 +1,10 @@
 import { z } from "zod";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { useActivePractice } from "@/hooks/use-active-practice";
 import { useZodForm } from "@/hooks/use-zod-form";
 import { usePracticeStore } from "@/stores/practice-store";
 import { ApiClientError, apiRequest } from "@/utilities/api-client";
@@ -25,6 +26,7 @@ const schema = z.object({
 export function PatientLinkDoctorPage() {
   const { patientId = "" } = useParams();
   const practiceId = usePracticeStore((s) => s.activePracticeId);
+  const { readOnly } = useActivePractice();
   const navigate = useNavigate();
   const today = new Date().toISOString().slice(0, 10);
 
@@ -57,6 +59,7 @@ export function PatientLinkDoctorPage() {
   if (!practiceId) {
     return <p className="text-sm text-muted-foreground">Select a practice first.</p>;
   }
+  if (readOnly) return <Navigate to={`/app/patients/${patientId}`} replace />;
 
   const doctors = doctorsData?.doctors ?? [];
 

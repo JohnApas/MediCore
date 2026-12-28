@@ -5,6 +5,7 @@ import { z } from "zod";
 import * as schema from "../db/schema.js";
 import { writeAudit } from "../lib/audit.js";
 import {
+  changedFieldNames,
   getCurrentDemographicsVersion,
   snapshotToVersionInsert,
   type DemographicSnapshot,
@@ -207,7 +208,11 @@ export function approvalsRoutes() {
         entityType: "demographic_request",
         entityId: requestId,
         action: "approved",
-        newValues: { resultingVersionId: newVersion.id, versionNumber: nextVersion },
+        newValues: {
+          resultingVersionId: newVersion.id,
+          versionNumber: nextVersion,
+          fields: await changedFieldNames(tx, requestId),
+        },
         reason: reason ?? null,
       });
 
@@ -256,6 +261,7 @@ export function approvalsRoutes() {
         entityType: "demographic_request",
         entityId: requestId,
         action: "denied",
+        newValues: { fields: await changedFieldNames(db, requestId) },
         reason: body.reason,
       });
 

@@ -19,6 +19,7 @@ export const persons = pgTable("persons", {
   lastName: varchar("last_name", { length: 120 }).notNull(),
   suffix: varchar("suffix", { length: 32 }),
   dateOfBirth: date("date_of_birth"),
+  gender: varchar("gender", { length: 32 }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -32,6 +33,7 @@ export const users = pgTable(
       .references(() => persons.id),
     email: varchar("email", { length: 320 }).notNull(),
     passwordHash: text("password_hash"),
+    accountType: varchar("account_type", { length: 32 }).notNull().default("staff"),
     accountStatus: varchar("account_status", { length: 32 }).notNull().default("active"),
     emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
     lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
@@ -116,32 +118,42 @@ export const practiceStaffMemberships = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id),
-    role: varchar("role", { length: 32 }).notNull(),
+    roles: text("roles").array().notNull(),
     status: varchar("status", { length: 32 }).notNull().default("invited"),
     invitedByUserId: uuid("invited_by_user_id").references(() => users.id),
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("practice_staff_unique").on(t.practiceId, t.userId)],
+  (t) => [
+    uniqueIndex("practice_staff_unique").on(t.practiceId, t.userId),
+    index("practice_staff_practice_created_idx").on(t.practiceId, t.createdAt, t.id),
+  ],
 );
 
-export const practiceInvitations = pgTable("practice_invitations", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  practiceId: uuid("practice_id")
-    .notNull()
-    .references(() => practices.id),
-  email: varchar("email", { length: 320 }).notNull(),
-  intendedRole: varchar("intended_role", { length: 32 }).notNull(),
-  tokenHash: text("token_hash").notNull(),
-  invitedByUserId: uuid("invited_by_user_id")
-    .notNull()
-    .references(() => users.id),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-  acceptedAt: timestamp("accepted_at", { withTimezone: true }),
-  revokedAt: timestamp("revoked_at", { withTimezone: true }),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const practiceInvitations = pgTable(
+  "practice_invitations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    practiceId: uuid("practice_id")
+      .notNull()
+      .references(() => practices.id),
+    email: varchar("email", { length: 320 }).notNull(),
+    intendedRoles: text("intended_roles").array().notNull(),
+    tokenHash: text("token_hash").notNull(),
+    invitedByUserId: uuid("invited_by_user_id")
+      .notNull()
+      .references(() => users.id),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("practice_invitations_email_created_idx").on(t.email, t.createdAt, t.id),
+    index("practice_invitations_practice_created_idx").on(t.practiceId, t.createdAt, t.id),
+  ],
+);
 
 export const patientDemographicsVersions = pgTable(
   "patient_demographics_versions",
@@ -460,7 +472,8 @@ export const auditLogs = pgTable(
     occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    index("audit_practice_idx").on(t.practiceId),
+    index("audit_practice_occurred_idx").on(t.practiceId, t.occurredAt, t.id),
+    index("audit_actor_occurred_idx").on(t.actorUserId, t.occurredAt, t.id),
     index("audit_entity_idx").on(t.entityType, t.entityId),
   ],
 );

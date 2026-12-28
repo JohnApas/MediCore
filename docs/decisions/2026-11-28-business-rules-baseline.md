@@ -13,7 +13,7 @@ so agents do not re-litigate defaults on every task.
 | --- | --- |
 | Doctor in multiple practices | Allowed (schema + UI list practices) |
 | Multiple doctors per practice | Schema supports; UI treats practice owner doctor as primary |
-| Staff roles per practice | One role per `practice_staff_membership` |
+| Staff roles per practice | One or more roles per `practice_staff_membership`; permissions come from any role (effective 2026-12-28) |
 | Staff patient directory | Full practice directory when membership is active |
 | Who creates doctor–patient link | Doctor (staff register patients; doctor links care) |
 | Duplicate patients | Manual review; duplicate hints at registration only |

@@ -19,6 +19,7 @@ import {
 } from "../lib/demographic-policy.js";
 import { ApiError } from "../lib/errors.js";
 import {
+  assertCanMakePracticeChanges,
   assertPracticeAccess,
   canProposeDemographicChanges,
   canViewPatientInPractice,
@@ -48,6 +49,7 @@ export function demographicsRoutes() {
     const userId = c.get("userId");
 
     const access = await assertPracticeAccess(db, userId, body.practiceId);
+    assertCanMakePracticeChanges(access);
     if (!canProposeDemographicChanges(access)) {
       throw new ApiError(403, "Your role cannot propose demographic changes", "forbidden");
     }
@@ -98,7 +100,7 @@ export function demographicsRoutes() {
         entityType: "demographic_request",
         entityId: created.id,
         action: "created",
-        newValues: { status: "draft", fieldCount: items.length },
+        newValues: { status: "draft", fieldCount: items.length, fields: items.map((item) => item.fieldName) },
       });
 
       return created;
@@ -200,6 +202,7 @@ export function demographicsRoutes() {
     const userId = c.get("userId");
 
     const access = await assertPracticeAccess(db, userId, body.practiceId);
+    assertCanMakePracticeChanges(access);
     if (!canProposeDemographicChanges(access)) {
       throw new ApiError(403, "Forbidden", "forbidden");
     }
@@ -266,7 +269,7 @@ export function demographicsRoutes() {
         entityType: "demographic_request",
         entityId: requestId,
         action: "updated",
-        newValues: { fieldCount: items.length },
+        newValues: { fieldCount: items.length, fields: items.map((item) => item.fieldName) },
       });
 
       return row;
@@ -291,6 +294,7 @@ export function demographicsRoutes() {
     const db = c.get("db");
     const userId = c.get("userId");
     const access = await assertPracticeAccess(db, userId, practiceId);
+    assertCanMakePracticeChanges(access);
 
     const rows = await db
       .select()

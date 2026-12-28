@@ -15,6 +15,12 @@ import {
   REGISTRATION_ACCOUNT_TYPES,
 } from "@/utilities/constants/registration-account-types";
 import { formatPracticeStaffRoleLabels } from "@/utilities/constants/practice-staff-roles";
+import { GENDERS } from "@/utilities/constants/genders";
+import { BIRTH_YEARS as YEARS, birthdayIssue, DAYS, MONTHS, toIsoDate } from "@/utilities/birthday";
+import { RequiredMark } from "@/components/atoms/required-mark";
+import { GenderToggle } from "@/components/molecules/gender-toggle";
+
+const selectClass = "h-10 w-full rounded-md border border-border bg-background px-3 text-sm";
 
 const schema = z
   .object({
@@ -22,6 +28,12 @@ const schema = z
     password: z.string().min(10, "Password must be at least 10 characters"),
     firstName: z.string().min(1, "First name is required"),
     lastName: z.string().min(1, "Last name is required"),
+    birthMonth: z.string().min(1, "Select your birth month"),
+    birthDay: z.string().min(1, "Select your birth day"),
+    birthYear: z.string().min(1, "Select your birth year"),
+    gender: z
+      .string({ required_error: "Select a gender", invalid_type_error: "Select a gender" })
+      .refine((value) => GENDERS.some((g) => g.value === value), "Select a gender"),
     accountType: registrationAccountTypeSchema,
     licenseNumber: z.string().optional(),
   })
@@ -33,6 +45,12 @@ const schema = z
         message: "License number is required for doctors",
         path: ["licenseNumber"],
       });
+    }
+    if (val.birthMonth && val.birthDay && val.birthYear) {
+      const issue = birthdayIssue(val.birthYear, val.birthMonth, val.birthDay);
+      if (issue) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: issue.message, path: [issue.path] });
+      }
     }
   });
 
@@ -49,6 +67,10 @@ export function RegisterPage() {
     password: "",
     firstName: "",
     lastName: "",
+    birthMonth: "",
+    birthDay: "",
+    birthYear: "",
+    gender: "",
     accountType: defaultRegistrationAccountType,
     licenseNumber: "",
   });
@@ -56,10 +78,12 @@ export function RegisterPage() {
   const accountType = form.watch("accountType");
   const selectedAccountType = getRegistrationAccountType(accountType);
   const { errors } = form.formState;
+  const birthdayError = errors.birthMonth?.message ?? errors.birthDay?.message ?? errors.birthYear?.message;
 
   const mutation = useMutation({
     mutationFn: (values: z.infer<typeof schema>) => {
-      const { licenseNumber, ...rest } = values;
+      const { licenseNumber, birthMonth, birthDay, birthYear, ...fields } = values;
+      const rest = { ...fields, dateOfBirth: toIsoDate(birthYear, birthMonth, birthDay) };
       const config = getRegistrationAccountType(values.accountType);
       const json =
         config?.requiresLicense && licenseNumber ? { ...rest, licenseNumber } : rest;
@@ -85,43 +109,11 @@ export function RegisterPage() {
             className="space-y-4"
             onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
           >
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="firstName">First name</Label>
-                <Input id="firstName" aria-invalid={Boolean(errors.firstName)} {...form.register("firstName")} />
-                <FieldError message={errors.firstName?.message} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="lastName">Last name</Label>
-                <Input id="lastName" aria-invalid={Boolean(errors.lastName)} {...form.register("lastName")} />
-                <FieldError message={errors.lastName?.message} />
-              </div>
-            </div>
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" autoComplete="email" aria-invalid={Boolean(errors.email)} {...form.register("email")} />
-              <FieldError message={errors.email?.message} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="new-password"
-                aria-invalid={Boolean(errors.password)}
-                aria-describedby="password-hint"
-                {...form.register("password")}
-              />
-              <p id="password-hint" className="text-sm text-muted-foreground">
-                At least 10 characters
-              </p>
-              <FieldError message={errors.password?.message} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="accountType">Account type</Label>
+              <Label htmlFor="accountType" required>Account type</Label>
               <select
                 id="accountType"
-                className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
+                className={selectClass}
                 aria-describedby="account-type-help"
                 {...form.register("accountType")}
               >
@@ -137,15 +129,111 @@ export function RegisterPage() {
                 )}
                 {accountType === "staff" && (
                   <p className="text-sm text-muted-foreground">
-                    Practice roles include {formatPracticeStaffRoleLabels()}. Your role is set when you accept a
+                    Practice roles include {formatPracticeStaffRoleLabels()}. Your roles are set when you accept a
                     practice invitation.
                   </p>
                 )}
               </div>
             </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="firstName" required>First name</Label>
+                <Input id="firstName" aria-invalid={Boolean(errors.firstName)} {...form.register("firstName")} />
+                <FieldError message={errors.firstName?.message} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="lastName" required>Last name</Label>
+                <Input id="lastName" aria-invalid={Boolean(errors.lastName)} {...form.register("lastName")} />
+                <FieldError message={errors.lastName?.message} />
+              </div>
+            </div>
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium leading-none">
+                Birthday
+                <RequiredMark />
+              </legend>
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <Label htmlFor="birthMonth" className="sr-only">
+                    Birth month
+                  </Label>
+                  <select
+                    id="birthMonth"
+                    className={selectClass}
+                    aria-invalid={Boolean(errors.birthMonth)}
+                    {...form.register("birthMonth")}
+                  >
+                    <option value="">Month</option>
+                    {MONTHS.map((name, index) => (
+                      <option key={name} value={String(index + 1)}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <Label htmlFor="birthDay" className="sr-only">
+                    Birth day
+                  </Label>
+                  <select
+                    id="birthDay"
+                    className={selectClass}
+                    aria-invalid={Boolean(errors.birthDay)}
+                    {...form.register("birthDay")}
+                  >
+                    <option value="">Day</option>
+                    {DAYS.map((day) => (
+                      <option key={day} value={String(day)}>
+                        {day}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <Label htmlFor="birthYear" className="sr-only">
+                    Birth year
+                  </Label>
+                  <select
+                    id="birthYear"
+                    className={selectClass}
+                    aria-invalid={Boolean(errors.birthYear)}
+                    {...form.register("birthYear")}
+                  >
+                    <option value="">Year</option>
+                    {YEARS.map((year) => (
+                      <option key={year} value={String(year)}>
+                        {year}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <FieldError message={birthdayError} />
+            </fieldset>
+            <GenderToggle legend="Gender" registration={form.register("gender")} error={errors.gender?.message} />
+            <div className="space-y-2">
+              <Label htmlFor="email" required>Email</Label>
+              <Input id="email" type="email" autoComplete="email" aria-invalid={Boolean(errors.email)} {...form.register("email")} />
+              <FieldError message={errors.email?.message} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="password" required>Password</Label>
+              <Input
+                id="password"
+                type="password"
+                autoComplete="new-password"
+                aria-invalid={Boolean(errors.password)}
+                aria-describedby="password-hint"
+                {...form.register("password")}
+              />
+              <p id="password-hint" className="text-sm text-muted-foreground">
+                At least 10 characters
+              </p>
+              <FieldError message={errors.password?.message} />
+            </div>
             {selectedAccountType?.requiresLicense && (
               <div className="space-y-2">
-                <Label htmlFor="licenseNumber">PRC license number</Label>
+                <Label htmlFor="licenseNumber" required>PRC license number</Label>
                 <Input
                   id="licenseNumber"
                   aria-invalid={Boolean(errors.licenseNumber)}
