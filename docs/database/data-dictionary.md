@@ -27,7 +27,7 @@ Column type shorthand: `varchar(n)` = `character varying(n)`, `text[]` = Postgre
 ### `persons`
 
 One row per real human, whether they are a user, a patient, or both. Holds the
-name and birth details captured when the person was first created.
+person's current name and birth details.
 
 | Column | Type | Null | Default | Notes |
 | --- | --- | --- | --- | --- |
@@ -43,10 +43,13 @@ name and birth details captured when the person was first created.
 
 Referenced by: `users.person_id`, `patient_profiles.person_id`.
 
-> For patients, `persons` keeps the name as first registered. Approved
-> demographic changes go to `patient_demographics_versions`, and `persons` is
-> **not** updated. Read a patient's current name from their current
-> demographics version.
+> For patients, `patient_demographics_versions` is the history and source of
+> truth. Approving a demographic change also copies `first_name`, `middle_name`,
+> `last_name`, `suffix` and `date_of_birth` from the new version onto `persons`
+> in the same transaction (`syncPersonFromVersion`), so the two always match.
+> Patient screens still read the current demographics version, which also holds
+> contact and address fields that `persons` lacks. `gender` is not part of the
+> demographics workflow yet and is only set at registration.
 
 ### `users`
 

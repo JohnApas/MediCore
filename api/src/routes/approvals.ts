@@ -8,6 +8,7 @@ import {
   changedFieldNames,
   getCurrentDemographicsVersion,
   snapshotToVersionInsert,
+  syncPersonFromVersion,
   type DemographicSnapshot,
 } from "../lib/demographics.js";
 import { canDoctorDecideDemographic } from "../lib/demographic-policy.js";
@@ -187,6 +188,8 @@ export function approvalsRoutes() {
           updatedAt: new Date(),
         })
         .where(eq(schema.patientProfiles.id, request.patientId));
+
+      await syncPersonFromVersion(tx, request.patientId, newVersion);
 
       const [approved] = await tx
         .update(schema.patientDemographicChangeRequests)

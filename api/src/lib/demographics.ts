@@ -152,6 +152,38 @@ export async function resolveApproverDoctorId(
   return anyDoctor[0].doctorId;
 }
 
+/**
+ * Copies identity fields from an approved demographics version onto the patient's
+ * `persons` row. The version table stays the history and source of truth; `persons`
+ * is kept current so anything joining on it never shows superseded details.
+ */
+export async function syncPersonFromVersion(
+  db: Pick<PostgresJsDatabase<typeof schema>, "select" | "update">,
+  patientId: string,
+  version: typeof schema.patientDemographicsVersions.$inferSelect,
+) {
+  const [patient] = await db
+    .select({ personId: schema.patientProfiles.personId })
+    .from(schema.patientProfiles)
+    .where(eq(schema.patientProfiles.id, patientId))
+    .limit(1);
+  if (!patient) {
+    throw new ApiError(404, "Patient not found", "not_found");
+  }
+
+  await db
+    .update(schema.persons)
+    .set({
+      firstName: version.firstName,
+      middleName: version.middleName,
+      lastName: version.lastName,
+      suffix: version.suffix,
+      dateOfBirth: version.dateOfBirth,
+      updatedAt: new Date(),
+    })
+    .where(eq(schema.persons.id, patient.personId));
+}
+
 export function snapshotToVersionInsert(
   patientId: string,
   versionNumber: number,

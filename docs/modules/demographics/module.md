@@ -1,7 +1,7 @@
 ---
 module: demographics
 status: Implemented
-last_reviewed: 2026-11-28
+last_reviewed: 2026-12-28
 source: api/src/routes/demographics.ts, api/src/routes/approvals.ts, src/app/patients/, src/app/approvals/
 ---
 
@@ -50,7 +50,7 @@ propose; Pharmacist alone may not.
 
 1. Assigned doctor opens **Approvals** for the practice.
 2. Inbox lists `for_approval`; **stale** when live `current_demographics_version_id` ≠ request base.
-3. **Approve** — transaction: new demographics version, profile pointer, request `approved`, audit.
+3. **Approve** — transaction: new demographics version, profile pointer, `persons` name/suffix/date of birth synced from the new version, request `approved`, audit.
 4. **Deny** — reason required; snapshot unchanged.
 
 Approve blocked on stale base (`409 stale_base_version`). Staff cannot approve own submissions.
@@ -68,7 +68,8 @@ Approve blocked on stale base (`409 stale_base_version`). Staff cannot approve o
 | --- | --- |
 | `patient_demographic_change_requests` | Request header, status, approver, snapshots |
 | `patient_demographic_change_items` | Per-field old/new |
-| `patient_demographics_versions` | Versioned approved snapshots |
+| `patient_demographics_versions` | Versioned approved snapshots (source of truth) |
+| `persons` | Kept in sync on approve: name, suffix, date of birth |
 | `audit_logs` | `entity_type` = `demographic_request` |
 
 Column detail: [data dictionary](../../database/data-dictionary.md#patients-and-demographics).

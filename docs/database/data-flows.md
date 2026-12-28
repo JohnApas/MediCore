@@ -138,7 +138,7 @@ stateDiagram-v2
 | Create draft | `patient_demographic_change_requests` (`status = draft`, `base_demographics_version_id` = current version, `proposed_values` = full merged snapshot, approver resolved); one `patient_demographic_change_items` row per changed field; `audit_logs` `created` |
 | Edit draft | Request updated; items deleted and re-inserted; `audit_logs` `updated` |
 | Submit | `status = for_approval`, `submitted_at`; `audit_logs` `submitted` (records `isStale` if the current version moved) |
-| Approve | One transaction: new `patient_demographics_versions` row (next version number); `patient_profiles.current_demographics_version_id` moved to it; request `status = approved`, `reviewed_*`, `resulting_version_id`; `audit_logs` `approved` |
+| Approve | One transaction: new `patient_demographics_versions` row (next version number); `patient_profiles.current_demographics_version_id` moved to it; patient's `persons` row updated with the new name, suffix and date of birth; request `status = approved`, `reviewed_*`, `resulting_version_id`; `audit_logs` `approved` |
 | Deny | Request `status = denied`, `reviewed_*`, `decision_reason`; `audit_logs` `denied` |
 
 Approval is refused with `409 stale_base_version` when the patient's current
