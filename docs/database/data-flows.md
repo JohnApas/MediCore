@@ -1,6 +1,6 @@
 # Data flows and status lifecycles
 
-**Last updated:** 2026-12-28  
+**Last updated:** 2026-12-29  
 **Status:** Implemented — matches `api/src/routes/*`
 
 What each workflow writes to the database, and how status columns move. Column
@@ -14,9 +14,9 @@ detail: [data dictionary](data-dictionary.md). Diagrams: [ERD](erd.md).
 
 In one transaction:
 
-1. `persons` — name, date of birth, gender.
+1. `persons` — name (middle name optional), date of birth, gender.
 2. `users` — email (lowercase), bcrypt password hash, `account_type`,
-   `account_status = active`, `email_verified_at = now`.
+   optional staff `license_number`, `account_status = active`, `email_verified_at = now`.
 3. `doctor_profiles` — only when `account_type = doctor`; `profile_status = verified`.
 4. `audit_logs` — `user` / `created`.
 
@@ -24,6 +24,25 @@ Then `sessions` gets a new row (14-day expiry) and the cookie is set.
 
 A `patient` account creates **no** `patient_profiles` row. Patient profiles are
 created by practice registration (below) and are not linked to a login yet.
+
+### Profile update (`PATCH /auth/me`)
+
+Doctor or staff only. In one transaction:
+
+1. `persons` — first name, optional middle name, last name, date of birth, gender.
+2. `doctor_profiles.license_number` for a doctor, or `users.license_number` for staff (null when cleared).
+3. `audit_logs` — `user` / `updated`, with old and new name, birthday, gender, and license. A Save that changes nothing writes no audit row.
+
+Email is not changed.
+
+### Profile photo (`POST` / `DELETE /auth/me/photo`)
+
+Doctor or staff only. Files live on the API host under `api/uploads/profile-photos/`.
+
+1. `users.profile_photo_path` — set to `profile-photos/{userId}.{ext}`, or cleared on remove.
+2. `audit_logs` — `user` / `updated`, with values that say the picture was updated or removed.
+
+`GET /auth/me/photo` reads the file for the signed-in user only.
 
 ### Late doctor onboarding (`POST /auth/doctor-profile`)
 
@@ -101,7 +120,7 @@ In one transaction:
 1. `patient_number_sequences` — upsert, `last_value + 1` for the practice.
 2. `persons` — name, date of birth, gender.
 3. `patient_profiles` — `patient_number`, `patient_status = active`.
-4. `patient_demographics_versions` — version `1`, approved by the registering user.
+4. `patient_demographics_versions` — version `1` (including `gender`), approved by the registering user.
 5. `patient_profiles.current_demographics_version_id` set to that version.
 6. `doctor_patient_relationships` — chosen doctor, `status = active`,
    `start_date = today`.
@@ -124,26 +143,33 @@ the patient remains in the practice.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> draft : staff or doctor proposes
+    [*] --> draft : staff proposes, picks approver
+    [*] --> approved : linked doctor edits directly
     draft --> draft : creator edits
     draft --> for_approval : submitted
-    for_approval --> approved : assigned doctor approves
-    for_approval --> denied : assigned doctor denies (reason required)
+    for_approval --> approved : chosen doctor approves
+    for_approval --> denied : chosen doctor denies (reason required)
     approved --> [*]
     denied --> [*]
 ```
 
 | Step | Writes |
 | --- | --- |
-| Create draft | `patient_demographic_change_requests` (`status = draft`, `base_demographics_version_id` = current version, `proposed_values` = full merged snapshot, approver resolved); one `patient_demographic_change_items` row per changed field; `audit_logs` `created` |
-| Edit draft | Request updated; items deleted and re-inserted; `audit_logs` `updated` |
-| Submit | `status = for_approval`, `submitted_at`; `audit_logs` `submitted` (records `isStale` if the current version moved) |
-| Approve | One transaction: new `patient_demographics_versions` row (next version number); `patient_profiles.current_demographics_version_id` moved to it; patient's `persons` row updated with the new name, suffix and date of birth; request `status = approved`, `reviewed_*`, `resulting_version_id`; `audit_logs` `approved` |
+| Create draft | `patient_demographic_change_requests` (`status = draft`, `base_demographics_version_id` = current version, `proposed_values` = full merged snapshot, `assigned_approver_doctor_id` = chosen approver, `change_summary` = remarks); one `patient_demographic_change_items` row per changed field; `audit_logs` `created` |
+| Edit draft | Request updated (approver may change); items deleted and re-inserted; `audit_logs` `updated` |
+| Submit | Approver re-checked; `status = for_approval`, `submitted_at`; `audit_logs` `submitted` (records `isStale` if the current version moved, and the approver's name) |
+| Approve | One transaction: new `patient_demographics_versions` row (next version number); `patient_profiles.current_demographics_version_id` moved to it; patient's `persons` row updated with the new name, suffix, date of birth and sex; request `status = approved`, `reviewed_*`, `resulting_version_id`; `audit_logs` `approved` |
 | Deny | Request `status = denied`, `reviewed_*`, `decision_reason`; `audit_logs` `denied` |
+| Direct edit (doctor) | One transaction: the patient profile row is locked and the form's base version checked; new version, pointer, and `persons` sync as for Approve; a request row inserted already `approved` (doctor as submitter, approver and reviewer) with its items; `audit_logs` `applied` |
 
 Approval is refused with `409 stale_base_version` when the patient's current
-version is no longer the request's base version. Only the
+version is no longer the request's base version. A direct edit is refused the
+same way when the form was opened on an older version. Only the
 `assigned_approver_doctor_id` doctor can approve or deny.
+
+Every demographic audit row stores `changes` (`[{ field, from, to }]`) and the
+requester's `remarks` in `new_values`, so the patient log trail can show the
+values.
 
 ## Medical history
 

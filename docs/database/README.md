@@ -1,6 +1,6 @@
 # Database
 
-**Last updated:** 2026-12-28  
+**Last updated:** 2026-12-29  
 **Status:** Implemented (Phase 1–6 tables, 22 tables)
 
 MediCore stores everything in one PostgreSQL database, accessed only by the

@@ -16,6 +16,7 @@ import { medicalHistoryRoutes } from "./routes/medical-history.js";
 import { patientActivityRoutes } from "./routes/patient-activity.js";
 import { patientRoutes } from "./routes/patients.js";
 import { practiceActivityRoutes } from "./routes/practice-activity.js";
+import { profileActivityRoutes } from "./routes/profile-activity.js";
 import { practiceRoutes } from "./routes/practices.js";
 import { relationshipRoutes } from "./routes/relationships.js";
 import { staffRoutes } from "./routes/staff.js";
@@ -57,6 +58,7 @@ v1.route("/", medicalHistoryRoutes());
 v1.route("/", clinicalRecordsRoutes());
 v1.route("/", auditLogsRoutes());
 v1.route("/", practiceActivityRoutes());
+v1.route("/", profileActivityRoutes());
 v1.route("/", patientActivityRoutes());
 
 app.route("/api/v1", v1);

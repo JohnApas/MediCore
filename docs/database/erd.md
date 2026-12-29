@@ -1,6 +1,6 @@
 # Entity relationship diagrams
 
-**Last updated:** 2026-12-28  
+**Last updated:** 2026-12-29  
 **Status:** Implemented — matches `api/src/db/schema.ts`
 
 Column-level detail lives in the [data dictionary](data-dictionary.md). Which
@@ -97,6 +97,8 @@ erDiagram
         varchar email "unique"
         text password_hash
         varchar account_type "patient / doctor / staff"
+        varchar license_number "staff, optional"
+        varchar profile_photo_path "optional"
         varchar account_status
         timestamptz email_verified_at
         timestamptz last_login_at

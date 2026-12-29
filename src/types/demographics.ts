@@ -4,6 +4,7 @@ export type DemographicSnapshot = {
   lastName: string;
   suffix: string | null;
   dateOfBirth: string | null;
+  gender: string | null;
   mobileNumber: string | null;
   email: string | null;
   addressLine1: string | null;
@@ -30,6 +31,7 @@ export type DemographicRequest = {
   decisionReason: string | null;
   baseDemographicsVersionId: string;
   submittedByUserId: string;
+  assignedApproverDoctorId: string;
 };
 
 export type DemographicRequestDetail = {

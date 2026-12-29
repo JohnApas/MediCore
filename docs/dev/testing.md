@@ -12,9 +12,15 @@ npm run test:api        # API policy unit tests (no DB)
 npm run smoke           # API Phases 1–6 happy path (needs API :3000 + DB)
 npm run smoke:security  # Phase 7 isolation / doctor-only negatives
 npm run smoke:negatives # Plan §10 essential negative cases
+npm run test:e2e        # Playwright E2E tests (needs API :3000 + FE :5173 + DB)
+npm run test:e2e:patients # Run only patient module E2E tests
+npm run test:e2e:ui     # Playwright with interactive UI mode
+npm run test:e2e:report # View last Playwright HTML report
 ```
 
 Prerequisites for smoke scripts: `docker compose up -d`, `npm run db:migrate`, `npm run dev:api`.
+
+Prerequisites for Playwright E2E: all smoke prerequisites plus `npm run dev` (Vite on port 5173).
 
 ## Plan §10 coverage map
 
@@ -35,7 +41,8 @@ Prerequisites for smoke scripts: `docker compose up -d`, `npm run db:migrate`, `
 ### E2E flow (plan §10 items 1–12)
 
 Covered by **`npm run smoke`** plus browser checklist in [`docs/usage/00-access.md`](../usage/00-access.md).
-Playwright automation is not wired yet.
+
+Playwright E2E tests: `npm run test:e2e`. See [Playwright tests](#playwright-e2e-tests) below.
 
 ### Essential negative tests (plan §10)
 
@@ -71,6 +78,38 @@ Legacy split files are being merged per plan §13.10.
 ## Browser smoke
 
 Manual checklist: `docs/usage/00-access.md`.
+
+## Playwright E2E tests
+
+Automated browser tests in `playwright-tests/`. Requires API on port 3000 and Vite on port 5173.
+
+| Module | Path | Covers |
+| --- | --- | --- |
+| Patients | `playwright-tests/patients/` | Directory, registration, detail, demographics edit, link doctor |
+
+```bash
+# Run all E2E tests
+npm run test:e2e
+
+# Run only patient module tests
+npm run test:e2e:patients
+
+# Interactive UI mode (debugging)
+npm run test:e2e:ui
+
+# View HTML report
+npm run test:e2e:report
+```
+
+### Patient module test suites
+
+| File | Covers |
+| --- | --- |
+| `patient-directory.spec.ts` | List view, search, filters, navigation |
+| `patient-registration.spec.ts` | Form validation, duplicate warnings, successful registration |
+| `patient-detail.spec.ts` | Demographics display, relationships, log trail, doctor-only features |
+| `demographics-edit.spec.ts` | Doctor direct edit, staff draft mode, approval flow |
+| `link-doctor.spec.ts` | Linking doctors, relationship types, ending relationships |
 
 ## Definition of done (testing)
 

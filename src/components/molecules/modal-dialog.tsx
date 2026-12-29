@@ -1,5 +1,6 @@
 import { useEffect, useId, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -9,7 +10,8 @@ type ModalDialogProps = {
   /** Called on backdrop click or Escape; ignored while `dismissible` is false. */
   onClose: () => void;
   dismissible?: boolean;
-  size?: "md" | "lg";
+  size?: "md" | "lg" | "xl";
+  showCloseButton?: boolean;
   children: ReactNode;
 };
 
@@ -20,6 +22,7 @@ export function ModalDialog({
   onClose,
   dismissible = true,
   size = "md",
+  showCloseButton = false,
   children,
 }: ModalDialogProps) {
   const titleId = useId();
@@ -44,13 +47,26 @@ export function ModalDialog({
         aria-labelledby={titleId}
         className={cn(
           "max-h-[calc(100vh-2rem)] w-full overflow-y-auto rounded-lg border border-border bg-background p-6 shadow",
-          size === "lg" ? "max-w-2xl" : "max-w-md",
+          size === "xl" ? "max-w-4xl" : size === "lg" ? "max-w-2xl" : "max-w-md",
         )}
         onClick={(event) => event.stopPropagation()}
       >
-        <h2 id={titleId} className="text-lg font-semibold text-medicore-navy">
-          {title}
-        </h2>
+        <div className="flex items-start justify-between gap-3">
+          <h2 id={titleId} className="text-lg font-semibold text-medicore-navy">
+            {title}
+          </h2>
+          {showCloseButton && (
+            <button
+              type="button"
+              className="cursor-pointer rounded-md p-1 text-medicore-navy hover:bg-accent"
+              aria-label="Close"
+              onClick={onClose}
+              disabled={!dismissible}
+            >
+              <X className="size-5" aria-hidden />
+            </button>
+          )}
+        </div>
         {description && <div className="mt-2 text-sm text-muted-foreground">{description}</div>}
         <div className="mt-4">{children}</div>
       </div>

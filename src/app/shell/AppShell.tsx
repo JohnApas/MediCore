@@ -1,20 +1,35 @@
-import { Link, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { LogOut, Menu, Stethoscope, Users } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ClipboardCheck,
+  History,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Settings,
+  Users,
+} from "lucide-react";
+import { ApprovalsModal } from "@/components/organisms/approvals-modal";
+import { StaffApprovalsModal } from "@/components/organisms/staff-approvals-modal";
 import { PracticeInactiveNotice } from "@/components/molecules/practice-inactive-notice";
+import { ProfileAvatar } from "@/components/molecules/profile-avatar";
 import { Button } from "@/components/ui/button";
 import { useMe } from "@/hooks/use-me";
 import { usePracticeStore } from "@/stores/practice-store";
 import { useUiStore } from "@/stores/ui-store";
 import type { Practice } from "@/types/practice";
 import { apiRequest } from "@/utilities/api-client";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 const PATIENT_NAV_LINKS = [
   { to: "/app/dashboard", label: "Dashboard" },
   { to: "/app/appointments", label: "Appointments" },
   { to: "/app/results", label: "Results" },
 ] as const;
+
+const PATIENT_ONLY_PREFIXES = ["/app/appointments", "/app/results"] as const;
 
 /** Pages that read practice data; hidden while the user's staff access to the active practice is suspended. */
 const PRACTICE_SCOPED_PREFIXES = [
@@ -28,11 +43,15 @@ const PRACTICE_SCOPED_PREFIXES = [
 export function AppShell() {
   const { data: me, isLoading: meLoading } = useMe();
   const { activePracticeId, setActivePracticeId } = usePracticeStore();
+  const [showApprovalsModal, setShowApprovalsModal] = useState(false);
   const toggleMobileNav = useUiStore((s) => s.toggleMobileNav);
   const setMobileNavOpen = useUiStore((s) => s.setMobileNavOpen);
   const mobileNavOpen = useUiStore((s) => s.mobileNavOpen);
+  const sidebarCollapsed = useUiStore((s) => s.sidebarCollapsed);
+  const toggleSidebar = useUiStore((s) => s.toggleSidebar);
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const isPatient = me?.user.accountType === "patient";
 
@@ -45,10 +64,10 @@ export function AppShell() {
   const practices = practicesData?.practices ?? [];
 
   useEffect(() => {
-    if (!activePracticeId && practices[0]) {
-      setActivePracticeId(practices[0].id);
-    }
-  }, [activePracticeId, practices, setActivePracticeId]);
+    if (!practicesData) return;
+    if (activePracticeId && practices.some((practice) => practice.id === activePracticeId)) return;
+    setActivePracticeId(practices[0]?.id ?? null);
+  }, [activePracticeId, practices, practicesData, setActivePracticeId]);
 
   useEffect(() => {
     if (!mobileNavOpen) return;
@@ -70,11 +89,20 @@ export function AppShell() {
   : "Account";
 
   const isDoctor = Boolean(me?.user.doctorProfile);
+  const isStaff = Boolean(me) && !isPatient && !isDoctor;
   const activePractice = practices.find((p) => p.id === activePracticeId);
   const practiceSuspended = !isPatient && activePractice?.accessStatus === "suspended";
   const practiceReadOnly =
     !practiceSuspended && !isPatient && !isDoctor && activePractice?.status === "inactive";
   const navLinkClass = "rounded-md px-3 py-2 hover:bg-white/10";
+
+  useEffect(() => {
+    if (!isStaff || searchParams.get("approvals") !== "1") return;
+    setShowApprovalsModal(true);
+    const next = new URLSearchParams(searchParams);
+    next.delete("approvals");
+    setSearchParams(next, { replace: true });
+  }, [isStaff, searchParams, setSearchParams]);
 
   if (meLoading) {
     return (
@@ -86,6 +114,9 @@ export function AppShell() {
 
   const currentPath = location.pathname.replace(/\/$/, "");
   const onPatientPage = PATIENT_NAV_LINKS.some((link) => link.to === currentPath);
+  const onPatientOnlyPage = PATIENT_ONLY_PREFIXES.some(
+    (prefix) => currentPath === prefix || currentPath.startsWith(`${prefix}/`),
+  );
   const blockedBySuspension =
     practiceSuspended &&
     PRACTICE_SCOPED_PREFIXES.some((prefix) => currentPath === prefix || currentPath.startsWith(`${prefix}/`));
@@ -94,7 +125,7 @@ export function AppShell() {
     return <Navigate to="/app/dashboard" replace />;
   }
 
-  if (!isPatient && onPatientPage) {
+  if (!isPatient && onPatientOnlyPage) {
     return <Navigate to="/app" replace />;
   }
 
@@ -108,16 +139,20 @@ export function AppShell() {
         />
       )}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 border-r border-border bg-medicore-navy text-medicore-white transition-transform lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex flex-col border-r border-border bg-medicore-navy text-medicore-white transition-all lg:translate-x-0 ${
           mobileNavOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
+        } ${sidebarCollapsed ? "w-16" : "w-64"}`}
       >
-        <div className="flex h-16 items-center gap-2 border-b border-white/10 px-5">
-          <Stethoscope className="size-5 text-medicore-cyan" aria-hidden />
-          <span className="font-semibold tracking-tight">MEDICORE</span>
+        <div className={`flex h-16 items-center gap-2 border-b border-white/10 ${sidebarCollapsed ? "justify-center px-2" : "px-5"}`}>
+          <img
+            src="/medicore-logo.png"
+            alt="MediCore"
+            className={`shrink-0 ${sidebarCollapsed ? "size-8" : "size-6"}`}
+          />
+          {!sidebarCollapsed && <span className="font-semibold tracking-tight">MEDICORE</span>}
         </div>
         {isPatient && (
-          <nav className="flex flex-col gap-1 p-3 text-sm">
+          <nav className={`flex flex-col gap-1 p-3 text-sm ${sidebarCollapsed ? "items-center" : ""}`}>
             {PATIENT_NAV_LINKS.map((link) => (
               <Link
                 key={link.to}
@@ -131,56 +166,62 @@ export function AppShell() {
           </nav>
         )}
         {!isPatient && (
-          <nav className="flex flex-col gap-1 p-3 text-sm">
-            <Link
-              to="/app/practices"
-              className={navLinkClass}
-              onClick={() => useUiStore.getState().setMobileNavOpen(false)}
-            >
-              Practices
-            </Link>
-            <Link
-              to="/app/patients"
-              className={navLinkClass}
-              onClick={() => useUiStore.getState().setMobileNavOpen(false)}
-            >
-              Patients
-            </Link>
-            {isDoctor && (
+          <>
+            <nav className={`flex flex-col gap-1 p-3 text-sm ${sidebarCollapsed ? "items-center" : ""}`}>
               <Link
-                to="/app/approvals/demographics"
-                className={navLinkClass}
+                to="/app/dashboard"
+                className={sidebarCollapsed ? "rounded-md p-2 hover:bg-white/10" : navLinkClass}
                 onClick={() => useUiStore.getState().setMobileNavOpen(false)}
+                title={sidebarCollapsed ? "Dashboard" : undefined}
               >
-                Approvals
+                {sidebarCollapsed ? <LayoutDashboard className="size-5" aria-hidden /> : "Dashboard"}
               </Link>
-            )}
-            <Link
-              to="/app/icd10"
-              className={navLinkClass}
-              onClick={() => useUiStore.getState().setMobileNavOpen(false)}
-            >
-              ICD-10
-            </Link>
-            <Link
-              to="/app/audit"
-              className={navLinkClass}
-              onClick={() => useUiStore.getState().setMobileNavOpen(false)}
-            >
-              Audit
-            </Link>
-            <Link
-              to="/app/settings"
-              className={navLinkClass}
-              onClick={() => useUiStore.getState().setMobileNavOpen(false)}
-            >
-              Account
-            </Link>
-          </nav>
+              <Link
+                to="/app/patients"
+                className={sidebarCollapsed ? "rounded-md p-2 hover:bg-white/10" : navLinkClass}
+                onClick={() => useUiStore.getState().setMobileNavOpen(false)}
+                title={sidebarCollapsed ? "Patients" : undefined}
+              >
+                {sidebarCollapsed ? <Users className="size-5" aria-hidden /> : "Patients"}
+              </Link>
+            </nav>
+            <div className={`mt-auto flex items-center gap-2 border-t border-white/10 p-3 ${sidebarCollapsed ? "flex-col" : ""}`}>
+              <Link
+                to="/app/icd10"
+                className="rounded-md p-2 hover:bg-white/10"
+                onClick={() => useUiStore.getState().setMobileNavOpen(false)}
+                aria-label="ICD-10 Catalogue"
+                title="ICD-10 Catalogue"
+              >
+                <Settings className="size-5" aria-hidden />
+              </Link>
+              <Link
+                to="/app/audit"
+                className="rounded-md p-2 hover:bg-white/10"
+                onClick={() => useUiStore.getState().setMobileNavOpen(false)}
+                aria-label="Audit Logs"
+                title="Audit Logs"
+              >
+                <History className="size-5" aria-hidden />
+              </Link>
+            </div>
+          </>
         )}
+        <button
+          type="button"
+          className="absolute -right-3 top-20 hidden rounded-full border border-white/10 bg-medicore-navy p-1 text-medicore-white shadow-sm hover:bg-medicore-navy/85 lg:block"
+          onClick={toggleSidebar}
+          aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          {sidebarCollapsed ? (
+            <ChevronRight className="size-4" aria-hidden />
+          ) : (
+            <ChevronLeft className="size-4" aria-hidden />
+          )}
+        </button>
       </aside>
 
-      <div className="flex min-h-screen flex-1 flex-col lg:pl-64">
+      <div className={`flex min-h-screen flex-1 flex-col ${sidebarCollapsed ? "lg:pl-16" : "lg:pl-64"}`}>
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border bg-background/95 px-4 backdrop-blur">
           <div className="flex items-center gap-3">
             <button
@@ -191,13 +232,6 @@ export function AppShell() {
             >
               <Menu className="size-4" />
             </button>
-            <div className="hidden text-sm text-muted-foreground sm:block">
-              <Users className="mr-1 inline size-4 align-text-bottom" aria-hidden />
-              {displayName}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
             {!isPatient && (
               <>
                 <label className="sr-only" htmlFor="practice-switcher">
@@ -227,9 +261,47 @@ export function AppShell() {
                 </select>
               </>
             )}
-            <Button type="button" variant="secondary" size="sm" onClick={handleLogout}>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {isPatient ? (
+              <Link
+                to="/app/account"
+                className="hidden text-sm text-muted-foreground hover:text-foreground sm:block"
+              >
+                {displayName}
+              </Link>
+            ) : (
+              me && (
+                <Link
+                  to="/app/account"
+                  className="cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-medicore-cyan"
+                  aria-label="Account"
+                  title={displayName}
+                >
+                  <ProfileAvatar key={me.user.profilePhotoVersion ?? "none"} me={me} sizeClassName="size-9" />
+                </Link>
+              )
+            )}
+            {(isDoctor || isStaff) && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="icon"
+                onClick={() => setShowApprovalsModal(true)}
+                aria-label="Approvals"
+              >
+                <ClipboardCheck className="size-4" aria-hidden />
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="secondary"
+              size="icon"
+              onClick={handleLogout}
+              aria-label="Sign out"
+            >
               <LogOut className="size-4" aria-hidden />
-              Sign out
             </Button>
           </div>
         </header>
@@ -240,6 +312,9 @@ export function AppShell() {
           {!blockedBySuspension && <Outlet />}
         </main>
       </div>
+
+      {showApprovalsModal && isDoctor && <ApprovalsModal onClose={() => setShowApprovalsModal(false)} />}
+      {showApprovalsModal && isStaff && <StaffApprovalsModal onClose={() => setShowApprovalsModal(false)} />}
     </div>
   );
 }

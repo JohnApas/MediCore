@@ -1,6 +1,6 @@
 # Data dictionary
 
-**Last updated:** 2026-12-28  
+**Last updated:** 2026-12-29  
 **Status:** Implemented — matches `api/src/db/schema.ts`
 
 Every table and column in the MediCore PostgreSQL database. Diagrams:
@@ -44,12 +44,11 @@ person's current name and birth details.
 Referenced by: `users.person_id`, `patient_profiles.person_id`.
 
 > For patients, `patient_demographics_versions` is the history and source of
-> truth. Approving a demographic change also copies `first_name`, `middle_name`,
-> `last_name`, `suffix` and `date_of_birth` from the new version onto `persons`
-> in the same transaction (`syncPersonFromVersion`), so the two always match.
-> Patient screens still read the current demographics version, which also holds
-> contact and address fields that `persons` lacks. `gender` is not part of the
-> demographics workflow yet and is only set at registration.
+> truth. Every new version (approved request or a doctor's direct edit) also
+> copies `first_name`, `middle_name`, `last_name`, `suffix`, `date_of_birth`
+> and `gender` onto `persons` in the same transaction (`syncPersonFromVersion`),
+> so the two always match. Patient screens read the current demographics
+> version, which also holds contact and address fields that `persons` lacks.
 
 ### `users`
 
@@ -62,6 +61,8 @@ A login account.
 | `email` | `varchar(320)` | No | | Unique; stored lowercase |
 | `password_hash` | `text` | Yes | | bcrypt hash, 12 rounds (`api/src/lib/password.ts`) |
 | `account_type` | `varchar(32)` | No | `'staff'` | `patient`, `doctor`, `staff`. Becomes `doctor` after late doctor onboarding |
+| `license_number` | `varchar(64)` | Yes | | Optional staff PRC license. Doctors keep theirs on `doctor_profiles` |
+| `profile_photo_path` | `varchar(255)` | Yes | | Relative path of the optional profile photo under `api/uploads/`. Null when the person has no photo |
 | `account_status` | `varchar(32)` | No | `'active'` | Login is refused unless `active`. Only `active` is written today |
 | `email_verified_at` | `timestamptz` | Yes | | Set at registration (no email verification flow yet) |
 | `last_login_at` | `timestamptz` | Yes | | Updated on each login |
@@ -156,14 +157,14 @@ Entity type map (what `entity_id` points to):
 
 | `entity_type` | `entity_id` points to | Actions written |
 | --- | --- | --- |
-| `user` | `users.id` | `created` |
+| `user` | `users.id` | `created`, `updated` (profile Save: name, birthday, gender, license; photo upload, replace, or remove) |
 | `doctor_profile` | `doctor_profiles.id` | `created` |
 | `practice` | `practices.id` | `created`, `updated` |
 | `practice_invitation` | `practice_invitations.id` | `created`, `resent`, `cancelled`, `declined` |
 | `practice_staff_membership` | `practice_staff_memberships.id` | `created` (invite accepted), `updated` |
 | `patient` | `patient_profiles.id` | `created` |
 | `doctor_patient_relationship` | `doctor_patient_relationships.id` | `created`, `updated` (ended) |
-| `demographic_request` | `patient_demographic_change_requests.id` | `created`, `updated`, `submitted`, `approved`, `denied` |
+| `demographic_request` | `patient_demographic_change_requests.id` | `created`, `updated`, `submitted`, `approved`, `denied`, `applied` (doctor's direct edit). `new_values` holds `fields`, `changes` (`[{ field, from, to }]`), `remarks`, and on `created` / `updated` / `submitted` the chosen `approverDoctorId` and `approverName` |
 | `medical_history` | `patient_medical_histories.id`; for `viewed`, the **patient** id | `viewed`, `created`, `updated`, `archived` |
 | `clinical_record` | `clinical_records.id`; for list `viewed`, the **patient** id | `viewed`, `created`, `updated`, `signed`, `amended` |
 | `icd10_code` | `icd10_codes.id` | `created`, `updated`, `reactivated`, `deactivated`, `retired` |
@@ -266,19 +267,20 @@ Every approved version of a patient's details. Insert-only.
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | No | `gen_random_uuid()` | PK |
 | `patient_id` | `uuid` | No | | FK `patient_profiles.id` |
-| `version_number` | `integer` | No | | 1 at registration, then +1 per approval |
+| `version_number` | `integer` | No | | 1 at registration, then +1 per approval or doctor's direct edit |
 | `first_name` | `varchar(120)` | No | | |
 | `middle_name` | `varchar(120)` | Yes | | |
 | `last_name` | `varchar(120)` | No | | |
 | `suffix` | `varchar(32)` | Yes | | |
 | `date_of_birth` | `date` | Yes | | |
+| `gender` | `varchar(32)` | Yes | | `male` or `female`, labelled **Sex**. Migration `0002` copied it from `persons` into older versions; blank for patients registered before sex was required. Once set it cannot be cleared |
 | `mobile_number` | `varchar(32)` | Yes | | |
 | `email` | `varchar(320)` | Yes | | Contact email (not a login) |
 | `address_line_1` | `varchar(200)` | Yes | | |
 | `city_municipality` | `varchar(120)` | Yes | | |
 | `province` | `varchar(120)` | Yes | | |
 | `country_code` | `varchar(2)` | No | `'PH'` | ISO 3166-1 alpha-2 |
-| `approved_by_user_id` | `uuid` | Yes | | FK `users.id`. For version 1, the user who registered the patient |
+| `approved_by_user_id` | `uuid` | Yes | | FK `users.id`. For version 1, the user who registered the patient; for a direct edit, the doctor who made it |
 | `approved_at` | `timestamptz` | No | | |
 | `created_at` | `timestamptz` | No | `now()` | |
 
@@ -298,7 +300,7 @@ relationship.
 | `doctor_id` | `uuid` | No | | FK `doctor_profiles.id` |
 | `patient_id` | `uuid` | No | | FK `patient_profiles.id` |
 | `practice_id` | `uuid` | No | | FK `practices.id` |
-| `relationship_type` | `varchar(32)` | No | `'primary'` | `primary`, `consulting`, `referred`, `other`. The `primary` doctor is the default approver for demographic changes |
+| `relationship_type` | `varchar(32)` | No | `'primary'` | `primary`, `consulting`, `referred`, `other`. Any active type makes the doctor a choosable approver for staff demographic changes; `primary` is listed first |
 | `status` | `varchar(32)` | No | `'active'` | `active`, `ended`. Permission checks also accept `pending` for doctors, but no route writes it |
 | `start_date` | `date` | No | | |
 | `end_date` | `date` | Yes | | Set when ended |
@@ -313,7 +315,8 @@ second **active** relationship for the same doctor, patient and practice
 
 ### `patient_demographic_change_requests`
 
-A proposed change to a patient's details, reviewed by a doctor.
+A change to a patient's details: a staff request reviewed by a doctor, or a
+doctor's direct edit stored as already `approved`.
 
 | Column | Type | Null | Default | Notes |
 | --- | --- | --- | --- | --- |
@@ -321,11 +324,11 @@ A proposed change to a patient's details, reviewed by a doctor.
 | `patient_id` | `uuid` | No | | FK `patient_profiles.id` |
 | `practice_id` | `uuid` | No | | FK `practices.id` |
 | `submitted_by_user_id` | `uuid` | No | | FK `users.id`. Creator of the request |
-| `assigned_approver_doctor_id` | `uuid` | No | | FK `doctor_profiles.id`. The active `primary` doctor, else the earliest active related doctor |
+| `assigned_approver_doctor_id` | `uuid` | No | | FK `doctor_profiles.id`. Chosen by the requester: a doctor active in this practice with an active link to the patient. Re-checked on submit. For a direct edit, the editing doctor |
 | `base_demographics_version_id` | `uuid` | No | | FK `patient_demographics_versions.id`. Version the change was based on; approval fails with `409 stale_base_version` if it is no longer current |
 | `status` | `varchar(32)` | No | `'draft'` | `draft`, `for_approval`, `approved`, `denied` |
 | `proposed_values` | `jsonb` | No | | Full merged snapshot of all demographic fields after the change |
-| `change_summary` | `text` | Yes | | |
+| `change_summary` | `text` | Yes | | **Remarks**: why the change is made. Required by the API on draft create, draft update and direct edit; older rows may be empty |
 | `submitted_at` | `timestamptz` | Yes | | |
 | `reviewed_by_user_id` | `uuid` | Yes | | FK `users.id` |
 | `reviewed_at` | `timestamptz` | Yes | | |
@@ -335,8 +338,9 @@ A proposed change to a patient's details, reviewed by a doctor.
 | `updated_at` | `timestamptz` | No | `now()` | |
 
 Editable fields (keys of `proposed_values`, `api/src/lib/demographics.ts`):
-`firstName`, `middleName`, `lastName`, `suffix`, `dateOfBirth`, `mobileNumber`,
-`email`, `addressLine1`, `cityMunicipality`, `province`, `countryCode`.
+`firstName`, `middleName`, `lastName`, `suffix`, `dateOfBirth`, `gender`,
+`mobileNumber`, `email`, `addressLine1`, `cityMunicipality`, `province`,
+`countryCode`.
 
 Indexes: `demo_change_patient_idx` (`patient_id`),
 `demo_change_practice_status_idx` (`practice_id, status`),

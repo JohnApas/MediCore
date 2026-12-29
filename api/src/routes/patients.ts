@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import * as schema from "../db/schema.js";
 import { writeAudit } from "../lib/audit.js";
+import { listEligibleApprovers } from "../lib/demographics.js";
 import { ApiError } from "../lib/errors.js";
 import { GENDER_VALUES } from "../lib/genders.js";
 import { nextPatientNumber } from "../lib/patient-number.js";
@@ -11,6 +12,7 @@ import {
   assertCanMakePracticeChanges,
   assertPracticeAccess,
   canViewPatientInPractice,
+  resolveDemographicsEditMode,
   type PracticeAccess,
 } from "../lib/permissions.js";
 import type { AuthBindings } from "../middleware/auth.js";
@@ -135,9 +137,14 @@ export function patientRoutes() {
         patientNumber: schema.patientProfiles.patientNumber,
         patientStatus: schema.patientProfiles.patientStatus,
         firstName: schema.patientDemographicsVersions.firstName,
+        middleName: schema.patientDemographicsVersions.middleName,
         lastName: schema.patientDemographicsVersions.lastName,
         dateOfBirth: schema.patientDemographicsVersions.dateOfBirth,
+        gender: schema.patientDemographicsVersions.gender,
         mobileNumber: schema.patientDemographicsVersions.mobileNumber,
+        addressLine1: schema.patientDemographicsVersions.addressLine1,
+        cityMunicipality: schema.patientDemographicsVersions.cityMunicipality,
+        province: schema.patientDemographicsVersions.province,
         createdAt: schema.patientProfiles.createdAt,
         relationshipStatus: schema.doctorPatientRelationships.status,
       })
@@ -223,6 +230,7 @@ export function patientRoutes() {
             lastName: body.lastName,
             suffix: body.suffix,
             dateOfBirth: body.dateOfBirth,
+            gender: body.gender,
             mobileNumber: body.mobileNumber,
             email: body.email,
             addressLine1: body.addressLine1,
@@ -294,10 +302,13 @@ export function patientRoutes() {
         patientStatus: schema.patientProfiles.patientStatus,
         personId: schema.patientProfiles.personId,
         userId: schema.patientProfiles.userId,
-        gender: schema.persons.gender,
+        gender: schema.patientDemographicsVersions.gender,
       })
       .from(schema.patientProfiles)
-      .innerJoin(schema.persons, eq(schema.persons.id, schema.patientProfiles.personId))
+      .leftJoin(
+        schema.patientDemographicsVersions,
+        eq(schema.patientDemographicsVersions.id, schema.patientProfiles.currentDemographicsVersionId),
+      )
       .where(eq(schema.patientProfiles.id, patientId))
       .limit(1);
     const patient = rows[0];
@@ -314,6 +325,7 @@ export function patientRoutes() {
         lastName: schema.patientDemographicsVersions.lastName,
         suffix: schema.patientDemographicsVersions.suffix,
         dateOfBirth: schema.patientDemographicsVersions.dateOfBirth,
+        gender: schema.patientDemographicsVersions.gender,
         mobileNumber: schema.patientDemographicsVersions.mobileNumber,
         email: schema.patientDemographicsVersions.email,
         addressLine1: schema.patientDemographicsVersions.addressLine1,
@@ -347,11 +359,17 @@ export function patientRoutes() {
         ),
       );
 
+    const demographicsEditMode = await resolveDemographicsEditMode(db, access, patientId);
+    const demographicsApprovers =
+      demographicsEditMode === "draft" ? await listEligibleApprovers(db, practiceId, patientId) : [];
+
     return c.json({
       data: {
         patient,
         demographics: demoRows[0] ?? null,
         relationships,
+        demographicsEditMode,
+        demographicsApprovers,
       },
     });
   });

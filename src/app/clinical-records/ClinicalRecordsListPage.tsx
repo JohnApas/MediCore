@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { BackLink } from "@/components/atoms/back-link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -36,12 +37,12 @@ export function ClinicalRecordsListPage() {
   if (!isDoctor) {
     return (
       <div className="mx-auto max-w-xl space-y-3">
-        <p className="text-sm text-muted-foreground">
-          Clinical records are available to doctors only in this release.
-        </p>
-        <Button asChild size="sm" variant="secondary">
-          <Link to={`/app/patients/${patientId}`}>Back to patient</Link>
-        </Button>
+        <div className="flex items-center gap-3">
+          <BackLink to={`/app/patients/${patientId}`} label="Back to patient" />
+          <p className="text-sm text-muted-foreground">
+            Clinical records are available to doctors only in this release.
+          </p>
+        </div>
       </div>
     );
   }
@@ -64,18 +65,16 @@ export function ClinicalRecordsListPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Clinical records</h1>
-          <p className="text-sm text-muted-foreground">Encounters and consultations</p>
+        <div className="flex items-center gap-3">
+          <BackLink to={`/app/patients/${patientId}`} label="Back to patient" />
+          <div>
+            <h1 className="text-2xl font-semibold">Clinical records</h1>
+            <p className="text-sm text-muted-foreground">Encounters and consultations</p>
+          </div>
         </div>
-        <div className="flex gap-2">
-          <Button asChild size="sm">
-            <Link to={`/app/patients/${patientId}/clinical-records/new`}>New encounter</Link>
-          </Button>
-          <Button asChild size="sm" variant="secondary">
-            <Link to={`/app/patients/${patientId}`}>Patient overview</Link>
-          </Button>
-        </div>
+        <Button asChild size="sm">
+          <Link to={`/app/patients/${patientId}/clinical-records/new`}>New encounter</Link>
+        </Button>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">

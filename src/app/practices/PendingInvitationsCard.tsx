@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Inbox } from "lucide-react";
 import { useInfiniteScroll } from "@/hooks/use-infinite-scroll";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -29,7 +30,7 @@ type PendingInvitationsPage = {
 };
 
 /** Staff-side list of invitations sent to the signed-in account's email. */
-export function PendingInvitationsCard() {
+export function PendingInvitationsCard({ embedded = false }: { embedded?: boolean }) {
   const queryClient = useQueryClient();
   const setActivePracticeId = usePracticeStore((s) => s.setActivePracticeId);
 
@@ -109,17 +110,18 @@ export function PendingInvitationsCard() {
       ? declineMutation.variables?.id
       : null;
 
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Practice invitations</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <p className="mb-4 text-sm text-muted-foreground">
-          Doctors invite you by the email on your account. Accept to join their practice or decline if you are not
-          interested.
-        </p>
-        {invitations.isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
+  const isEmpty = !invitations.isLoading && !invitations.isError && invitationList.length === 0;
+
+  const body = (
+    <>
+      {invitations.isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
+      {isEmpty && (
+        <div className="flex flex-col items-center py-8 text-muted-foreground">
+          <Inbox className="mb-2 size-10" aria-hidden />
+          <p className="text-sm">Inbox is clear.</p>
+        </div>
+      )}
+      {!invitations.isLoading && invitationList.length > 0 && (
         <div
           ref={scrollRef}
           className="relative overflow-y-auto pr-1"
@@ -163,20 +165,28 @@ export function PendingInvitationsCard() {
             <p className="py-2 text-sm text-muted-foreground">Loading more invitations…</p>
           )}
         </div>
-        {invitations.isError && <p className="text-sm text-medicore-blue">Could not load invitations.</p>}
-        {!invitations.isLoading && !invitations.isError && invitationList.length === 0 && (
-          <p className="text-sm text-muted-foreground">No pending invitations for your email.</p>
-        )}
-        {(acceptMutation.isError || declineMutation.isError) && (
-          <p className="mt-2 text-sm text-medicore-blue">
-            {acceptMutation.error instanceof ApiClientError
-              ? acceptMutation.error.message
-              : declineMutation.error instanceof ApiClientError
-                ? declineMutation.error.message
-                : "Something went wrong."}
-          </p>
-        )}
-      </CardContent>
+      )}
+      {invitations.isError && <p className="text-sm text-medicore-blue">Could not load invitations.</p>}
+      {(acceptMutation.isError || declineMutation.isError) && (
+        <p className="mt-2 text-sm text-medicore-blue">
+          {acceptMutation.error instanceof ApiClientError
+            ? acceptMutation.error.message
+            : declineMutation.error instanceof ApiClientError
+              ? declineMutation.error.message
+              : "Something went wrong."}
+        </p>
+      )}
+    </>
+  );
+
+  if (embedded) return body;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Practice invitations</CardTitle>
+      </CardHeader>
+      <CardContent>{body}</CardContent>
     </Card>
   );
 }

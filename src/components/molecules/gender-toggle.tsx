@@ -17,21 +17,23 @@ const GENDER_OPTION_STYLES: Record<Gender, { icon: LucideIcon; className: string
   },
 };
 
-/** Male / Female radio toggle used by account sign-up and patient registration. */
+/** Male / Female radio toggle used by account sign-up, patient registration, and demographics edits. */
 export function GenderToggle({
   legend,
   registration,
   error,
+  required = true,
 }: {
   legend: string;
   registration: UseFormRegisterReturn;
   error?: string;
+  required?: boolean;
 }) {
   return (
     <fieldset className="space-y-2" aria-invalid={Boolean(error)}>
       <legend className="text-sm font-medium leading-none">
         {legend}
-        <RequiredMark />
+        {required && <RequiredMark />}
       </legend>
       <div className="flex gap-3">
         {GENDERS.map((g) => {

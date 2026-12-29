@@ -15,6 +15,27 @@
       "when": 1798461360607,
       "tag": "0001_sync_patient_persons",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798464878065,
+      "tag": "0002_demographics_gender",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798517590108,
+      "tag": "0003_users_license_number",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798524887399,
+      "tag": "0004_users_profile_photo",
+      "breakpoints": true
     }
   ]
 }

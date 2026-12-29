@@ -6,3 +6,4 @@ dist
 Screenshot*.png
 .env
 .env.*
+api/uploads/

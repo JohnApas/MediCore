@@ -12,6 +12,9 @@ export type MeResponse = {
       dateOfBirth: string | null;
       gender: string | null;
     };
+    licenseNumber: string | null;
+    hasProfilePhoto: boolean;
+    profilePhotoVersion: string | null;
     doctorProfile: {
       id: string;
       licenseNumber: string;

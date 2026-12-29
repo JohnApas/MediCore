@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import {
   assertAllowedDemographicPatch,
   buildChangeItems,
+  changeAuditValues,
   mergeSnapshot,
+  normalizeDemographicPatch,
 } from "./demographics.js";
 import type { DemographicSnapshot } from "./demographics.js";
 
@@ -15,6 +17,17 @@ describe("assertAllowedDemographicPatch", () => {
   it("allows allowlisted fields", () => {
     assert.doesNotThrow(() => assertAllowedDemographicPatch({ mobileNumber: "0917" }));
   });
+
+  it("accepts male and female and rejects other sex values", () => {
+    assert.doesNotThrow(() => assertAllowedDemographicPatch({ gender: "female" }, { gender: "male" }));
+    assert.throws(() => assertAllowedDemographicPatch({ gender: "other" }, { gender: null }), /male or female/);
+  });
+
+  it("lets sex stay blank only while nothing is recorded", () => {
+    assert.doesNotThrow(() => assertAllowedDemographicPatch({ gender: null }, { gender: null }));
+    assert.doesNotThrow(() => assertAllowedDemographicPatch({ gender: "" }, { gender: null }));
+    assert.throws(() => assertAllowedDemographicPatch({ gender: null }, { gender: "male" }), /cannot be cleared/);
+  });
 });
 
 describe("buildChangeItems", () => {
@@ -24,6 +37,7 @@ describe("buildChangeItems", () => {
     lastName: "R",
     suffix: null,
     dateOfBirth: "1990-01-01",
+    gender: null,
     mobileNumber: "09171111111",
     email: null,
     addressLine1: null,
@@ -41,5 +55,20 @@ describe("buildChangeItems", () => {
 
   it("reports no items when snapshots match", () => {
     assert.equal(buildChangeItems(base, { ...base }).length, 0);
+  });
+
+  it("treats a blank sex as unchanged when none is recorded", () => {
+    const after = mergeSnapshot(base, normalizeDemographicPatch({ gender: "" }));
+    assert.equal(buildChangeItems(base, after).length, 0);
+  });
+
+  it("records old and new values for the audit log", () => {
+    const after = mergeSnapshot(base, { gender: "female", lastName: "Reyes" });
+    const values = changeAuditValues(buildChangeItems(base, after), "Typo at registration");
+    assert.deepEqual(values.changes, [
+      { field: "lastName", from: "R", to: "Reyes" },
+      { field: "gender", from: null, to: "female" },
+    ]);
+    assert.equal(values.remarks, "Typo at registration");
   });
 });

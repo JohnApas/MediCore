@@ -1,7 +1,7 @@
 ---
 module: practices
 status: Implemented
-last_reviewed: 2026-12-28
+last_reviewed: 2026-12-29
 source: api/src/routes/practices.ts, src/app/practices/, src/stores/practice-store.ts
 ---
 
@@ -9,7 +9,7 @@ source: api/src/routes/practices.ts, src/app/practices/, src/stores/practice-sto
 
 ## Purpose & scope
 
-Doctor-owned workspaces: create/list practices, settings, practice switcher context, active practice doctors list (link patient UI).
+Doctor-owned workspaces: create/list practices, settings, practice switcher context, active practice doctors list (link patient UI). Doctors and staff open the list from the **Practices** tab on the Account page (`/app/practices`), reached by clicking the circle in the top bar. After sign-in they land on `/app/dashboard`.
 
 **UI:** [docs/usage/practices/practices.md](../../usage/practices/practices.md)
 
@@ -17,7 +17,7 @@ Doctor-owned workspaces: create/list practices, settings, practice switcher cont
 
 ### Create practice
 
-Doctor clicks **New practice** on `/app/practices` → **Create practice** pop-up →
+Doctor opens the **Practices** tab (`/app/practices`) → **New practice** → **Create practice** pop-up →
 `POST /api/v1/practices` → owner doctor membership row on create. The new practice
 becomes the active practice.
 
@@ -95,7 +95,7 @@ Staff invites, patient directory, and all practice-scoped modules.
 
 ## Troubleshooting
 
-Empty practice list after login: user has no memberships or invitations not accepted.
+Empty practice list: user has no memberships or invitations not accepted. Staff accept invitations from **Approvals**.
 
 ## Testing
 

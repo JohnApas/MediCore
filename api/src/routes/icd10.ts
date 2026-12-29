@@ -1,5 +1,5 @@
 import { zValidator } from "@hono/zod-validator";
-import { and, desc, eq, ilike, or } from "drizzle-orm";
+import { and, desc, eq, gt, ilike, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import * as schema from "../db/schema.js";
@@ -37,7 +37,8 @@ export function icd10Routes() {
   app.get("/icd10", async (c) => {
     const q = c.req.query("q")?.trim();
     const status = c.req.query("status") ?? "active";
-    const limit = Math.min(Number(c.req.query("limit") ?? 50), 100);
+    const limit = Math.min(Number(c.req.query("limit") ?? 20), 100);
+    const cursor = c.req.query("cursor");
     const db = c.get("db");
     const userId = c.get("userId");
 
@@ -56,14 +57,24 @@ export function icd10Routes() {
       );
     }
 
+    if (cursor) {
+      filters.push(
+        sql`(${schema.icd10Codes.code}, ${schema.icd10Codes.id}) > (select cursor_code.code, cursor_code.id from icd10_codes cursor_code where cursor_code.id = ${cursor})`,
+      );
+    }
+
     const rows = await db
       .select()
       .from(schema.icd10Codes)
       .where(and(...filters))
-      .orderBy(schema.icd10Codes.code)
-      .limit(limit);
+      .orderBy(schema.icd10Codes.code, schema.icd10Codes.id)
+      .limit(limit + 1);
 
-    return c.json({ data: { codes: rows } });
+    const hasMore = rows.length > limit;
+    const codes = hasMore ? rows.slice(0, limit) : rows;
+    const nextCursor = hasMore ? codes[codes.length - 1]?.id : null;
+
+    return c.json({ data: { codes, nextCursor } });
   });
 
   app.get("/icd10/:codeId", async (c) => {

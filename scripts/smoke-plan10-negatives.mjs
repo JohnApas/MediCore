@@ -94,12 +94,41 @@ async function main() {
     expectStatus: 201,
   });
   const patientId = data(patient).patient.id;
+  const doctorProfileId = data(await api("GET", "/api/v1/auth/me")).user.doctorProfile.id;
+
+  await api("POST", `/api/v1/patients/${patientId}/demographic-requests`, {
+    json: { practiceId, changes: { province: "Metro Manila" }, changeSummary: "   ", approverDoctorId: doctorProfileId },
+    expectStatus: 400,
+  });
+  ok("blank remarks rejected");
+
+  await api("POST", `/api/v1/patients/${patientId}/demographic-requests`, {
+    json: {
+      practiceId,
+      changes: { province: "Metro Manila" },
+      changeSummary: "Province update",
+      approverDoctorId: "00000000-0000-4000-8000-000000000002",
+    },
+    expectStatus: 400,
+  });
+  ok("approver who is not a linked doctor in this practice rejected");
+
+  await api("POST", `/api/v1/patients/${patientId}/demographic-requests`, {
+    json: { practiceId, changes: { gender: "other" }, changeSummary: "Bad sex value", approverDoctorId: doctorProfileId },
+    expectStatus: 400,
+  });
+  await api("POST", `/api/v1/patients/${patientId}/demographic-requests`, {
+    json: { practiceId, changes: { gender: null }, changeSummary: "Clear sex", approverDoctorId: doctorProfileId },
+    expectStatus: 400,
+  });
+  ok("invalid or cleared sex rejected");
 
   const demoReq = await api("POST", `/api/v1/patients/${patientId}/demographic-requests`, {
     json: {
       practiceId,
       changes: { province: "Metro Manila" },
       changeSummary: "Province update",
+      approverDoctorId: doctorProfileId,
     },
     expectStatus: 201,
   });
@@ -128,6 +157,24 @@ async function main() {
   await api("POST", `/api/v1/invitations/${pending.id}/accept`, { expectStatus: 200 });
   await api("POST", "/api/v1/auth/login", { json: { email: staffEmail, password }, expectStatus: 200 });
   ok("staff session established");
+
+  const staffView = data(await api("GET", `/api/v1/patients/${patientId}?practiceId=${practiceId}`));
+  await api("POST", `/api/v1/patients/${patientId}/demographic-changes`, {
+    json: {
+      practiceId,
+      baseDemographicsVersionId: staffView.demographics.id,
+      proposedValues: { province: "Rizal" },
+      changeSummary: "Staff trying to skip approval",
+    },
+    expectStatus: 403,
+  });
+  ok("staff cannot change demographics without approval");
+
+  await api("POST", `/api/v1/patients/${patientId}/demographic-requests`, {
+    json: { practiceId, changes: { province: "Rizal" }, changeSummary: "No approver chosen" },
+    expectStatus: 400,
+  });
+  ok("staff draft without an approver rejected");
 
   cookies.clear();
   await api("POST", "/api/v1/auth/login", { json: { email: doctorEmail, password }, expectStatus: 200 });
@@ -196,6 +243,27 @@ async function main() {
     expectStatus: 400,
   });
   ok("second approval on decided request rejected");
+
+  const beforeDirect = data(await api("GET", `/api/v1/patients/${patientId}?practiceId=${practiceId}`));
+  await api("POST", `/api/v1/patients/${patientId}/demographic-changes`, {
+    json: {
+      practiceId,
+      baseDemographicsVersionId: beforeDirect.demographics.id,
+      proposedValues: { province: "Laguna" },
+      changeSummary: "Patient moved",
+    },
+    expectStatus: 201,
+  });
+  await api("POST", `/api/v1/patients/${patientId}/demographic-changes`, {
+    json: {
+      practiceId,
+      baseDemographicsVersionId: beforeDirect.demographics.id,
+      proposedValues: { province: "Cavite" },
+      changeSummary: "Edit from an outdated form",
+    },
+    expectStatus: 409,
+  });
+  ok("direct edit from an outdated form rejected");
 
   const search = await api("GET", `/api/v1/icd10?q=I10&limit=1`);
   const official = data(search).codes?.[0];

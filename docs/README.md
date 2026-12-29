@@ -1,6 +1,6 @@
 # MEDICORE documentation
 
-**Last updated:** 2026-12-28  
+**Last updated:** 2026-12-29  
 **Status:** Active index
 
 Start here. Humans and coding agents should read this before changing behavior
@@ -104,6 +104,10 @@ See [modules/README.md](modules/README.md) and [documentation-rules.md](ai/docum
 | Doc | Covers | Status |
 | --- | --- | --- |
 | [`2026-12-28-multi-role-staff-design.md`](design/2026-12-28-multi-role-staff-design.md) | One or more roles per staff membership; `hasAnyStaffRole` | Implemented |
+| [`2026-12-28-direct-doctor-demographic-edits-design.md`](design/2026-12-28-direct-doctor-demographic-edits-design.md) | Sex on demographics, doctor direct edits, staff-chosen approver, required remarks, log values | Implemented |
+| [`2026-12-29-account-practices-dashboard-design.md`](design/2026-12-29-account-practices-dashboard-design.md) | Dashboard landing, Account/Practices tabs, staff Approvals for invitations | Implemented |
+| [`2026-12-29-account-profile-edit-design.md`](design/2026-12-29-account-profile-edit-design.md) | Account profile fields, optional staff license, profile edit modal | Implemented |
+| [`2026-12-29-account-profile-picture-design.md`](design/2026-12-29-account-profile-picture-design.md) | Profile photo circle, initials, top-bar avatar, profile log trail | Implemented |
 
 ## Conventions
 

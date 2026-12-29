@@ -1,6 +1,6 @@
 # API conventions
 
-**Last updated:** 2026-11-28  
+**Last updated:** 2026-12-29  
 **Status:** Implemented (Phase 1–6 baseline)
 
 ## Base URL
@@ -13,17 +13,22 @@
 - Session cookie `medicore_session` (HttpOnly, SameSite=Lax).
 - Send credentials on every browser request (`credentials: "include"`).
 - Unauthenticated calls to protected routes return `401` with JSON `{ error: { message, code } }`.
-- Patient accounts may only call `/auth/register`, `/auth/login`, `/auth/logout`, `/auth/session-check`, and `/auth/me`.
-  Every other protected route returns `403` with code `patient_forbidden`.
+- Patient accounts may only call `/auth/register`, `/auth/login`, `/auth/logout`, `/auth/session-check`, and `GET /auth/me`.
+  Every other protected route, including `PATCH /auth/me`, photo routes, and `GET /profile-activity`, returns `403` with code `patient_forbidden`.
 
 ## Implemented routes
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| POST | `/auth/register` | Patient (default in UI), doctor, or staff self-registration; requires `dateOfBirth` (`YYYY-MM-DD`) and `gender` |
+| POST | `/auth/register` | Patient (default in UI), doctor, or staff self-registration; requires `dateOfBirth` (`YYYY-MM-DD`) and `gender`. `middleName` is optional. Staff `licenseNumber` is optional |
 | POST | `/auth/login` | Sets session cookie |
 | POST | `/auth/logout` | Clears session |
-| GET | `/auth/me` | Account (incl. `accountType`), memberships, doctor profile |
+| GET | `/auth/me` | Account (incl. `accountType`), memberships, doctor profile, staff `licenseNumber`, `hasProfilePhoto` |
+| PATCH | `/auth/me` | Doctor or staff updates own name, birthday, gender, and license. Email is ignored. No-op Save writes no audit row |
+| POST | `/auth/me/photo` | Doctor or staff multipart `photo` (JPEG, PNG, or WebP, max 2 MB) |
+| GET | `/auth/me/photo` | Own profile photo bytes; authenticated and private |
+| DELETE | `/auth/me/photo` | Removes own profile photo |
+| GET | `/profile-activity?limit=&cursor=` | Own profile log trail, paged (default 20, max 50; `nextCursor`) |
 | GET | `/auth/session-check` | `{ authenticated: boolean }` |
 | POST | `/auth/doctor-profile` | Late doctor onboarding |
 | GET/POST | `/practices` | List / create (doctor) |
@@ -45,7 +50,8 @@
 | GET | `/patients/:patientId/activity?practiceId=` | Patient log trail: actor, time, plain-English summary (staff see own only) |
 | POST | `/doctor-patient-relationships` | Link doctor + patient |
 | POST | `/doctor-patient-relationships/:id/end` | End relationship |
-| POST/PATCH | `/patients/:id/demographic-requests`, `/demographic-requests/:id` | Draft demographic changes |
+| POST | `/patients/:id/demographic-changes` | Doctor with an active link applies a change directly (remarks required) |
+| POST/PATCH | `/patients/:id/demographic-requests`, `/demographic-requests/:id` | Draft demographic changes (remarks and chosen `approverDoctorId` required) |
 | POST | `/demographic-requests/:id/submit` | Submit for approval |
 | GET | `/approvals/demographics` | Doctor inbox |
 | POST | `/demographic-requests/:id/approve` / `deny` | Doctor decision |

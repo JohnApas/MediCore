@@ -1,5 +1,6 @@
 import { zValidator } from "@hono/zod-validator";
 import { and, eq } from "drizzle-orm";
+import { readFile } from "node:fs/promises";
 import { Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
@@ -9,6 +10,13 @@ import { ApiError } from "../lib/errors.js";
 import { hashPassword, verifyPassword } from "../lib/password.js";
 import { assertWithinRateLimit } from "../lib/rate-limit.js";
 import { listAccessiblePracticeIds } from "../lib/permissions.js";
+import {
+  deleteProfilePhotoFile,
+  mimeForProfilePhotoPath,
+  readProfilePhotoUpload,
+  resolveProfilePhotoFile,
+  saveProfilePhoto,
+} from "../lib/profile-photo.js";
 import {
   SESSION_COOKIE,
   createSession,
@@ -29,17 +37,58 @@ const dateOfBirthSchema = z
   }, "Not a real calendar date")
   .refine((value) => value <= new Date().toISOString().slice(0, 10), "Date of birth cannot be in the future");
 
+const optionalLicenseSchema = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+  z.string().trim().min(3).max(64).optional(),
+);
+
+const optionalMiddleNameSchema = z
+  .union([z.string().max(120), z.null()])
+  .optional()
+  .transform((value) => {
+    if (value == null) return null;
+    const trimmed = value.trim();
+    return trimmed ? trimmed : null;
+  });
+
 const registerSchema = z.object({
   email: z.string().email().toLowerCase(),
   password: z.string().min(10),
-  firstName: z.string().min(1).max(120),
-  middleName: z.string().max(120).optional(),
-  lastName: z.string().min(1).max(120),
+  firstName: z.string().trim().min(1).max(120),
+  middleName: optionalMiddleNameSchema,
+  lastName: z.string().trim().min(1).max(120),
   dateOfBirth: dateOfBirthSchema,
   gender: z.enum(GENDER_VALUES),
   accountType: z.enum(REGISTRATION_ACCOUNT_TYPE_VALUES),
-  licenseNumber: z.string().min(3).max(64).optional(),
+  licenseNumber: optionalLicenseSchema,
 });
+
+const profileUpdateSchema = z.object({
+  firstName: z.string().trim().min(1).max(120),
+  middleName: optionalMiddleNameSchema,
+  lastName: z.string().trim().min(1).max(120),
+  dateOfBirth: dateOfBirthSchema,
+  gender: z.enum(GENDER_VALUES),
+  licenseNumber: optionalLicenseSchema,
+});
+
+function profileAuditValues(input: {
+  firstName: string;
+  middleName: string | null;
+  lastName: string;
+  dateOfBirth: string | null;
+  gender: string | null;
+  licenseNumber: string | null;
+}) {
+  return {
+    firstName: input.firstName,
+    middleName: input.middleName,
+    lastName: input.lastName,
+    dateOfBirth: input.dateOfBirth,
+    gender: input.gender,
+    licenseNumber: input.licenseNumber,
+  };
+}
 
 const loginSchema = z.object({
   email: z.string().email().toLowerCase(),
@@ -93,6 +142,7 @@ export function authRoutes() {
           email: body.email,
           passwordHash,
           accountType: body.accountType,
+          licenseNumber: body.accountType === "staff" ? (body.licenseNumber ?? null) : null,
           accountStatus: "active",
           emailVerifiedAt: new Date(),
         })
@@ -197,13 +247,16 @@ export function authRoutes() {
         accountType: schema.users.accountType,
         accountStatus: schema.users.accountStatus,
         emailVerifiedAt: schema.users.emailVerifiedAt,
+        staffLicenseNumber: schema.users.licenseNumber,
+        profilePhotoPath: schema.users.profilePhotoPath,
+        userUpdatedAt: schema.users.updatedAt,
         firstName: schema.persons.firstName,
         middleName: schema.persons.middleName,
         lastName: schema.persons.lastName,
         dateOfBirth: schema.persons.dateOfBirth,
         gender: schema.persons.gender,
         doctorProfileId: schema.doctorProfiles.id,
-        licenseNumber: schema.doctorProfiles.licenseNumber,
+        doctorLicenseNumber: schema.doctorProfiles.licenseNumber,
       })
       .from(schema.users)
       .innerJoin(schema.persons, eq(schema.persons.id, schema.users.personId))
@@ -248,10 +301,15 @@ export function authRoutes() {
             dateOfBirth: me.dateOfBirth,
             gender: me.gender,
           },
+          licenseNumber: me.doctorProfileId ? null : me.staffLicenseNumber,
+          hasProfilePhoto: Boolean(me.profilePhotoPath),
+          profilePhotoVersion: me.profilePhotoPath
+            ? (me.userUpdatedAt instanceof Date ? me.userUpdatedAt : new Date(me.userUpdatedAt)).toISOString()
+            : null,
           doctorProfile: me.doctorProfileId
             ? {
                 id: me.doctorProfileId,
-                licenseNumber: me.licenseNumber,
+                licenseNumber: me.doctorLicenseNumber,
               }
             : null,
         },
@@ -259,6 +317,210 @@ export function authRoutes() {
         staffMemberships,
       },
     });
+  });
+
+  app.patch("/me", requireAuth(), zValidator("json", profileUpdateSchema), async (c) => {
+    const body = c.req.valid("json");
+    const db = c.get("db");
+    const userId = c.get("userId");
+
+    const rows = await db
+      .select({
+        personId: schema.users.personId,
+        accountType: schema.users.accountType,
+        staffLicenseNumber: schema.users.licenseNumber,
+        firstName: schema.persons.firstName,
+        middleName: schema.persons.middleName,
+        lastName: schema.persons.lastName,
+        dateOfBirth: schema.persons.dateOfBirth,
+        gender: schema.persons.gender,
+        doctorProfileId: schema.doctorProfiles.id,
+        doctorLicenseNumber: schema.doctorProfiles.licenseNumber,
+      })
+      .from(schema.users)
+      .innerJoin(schema.persons, eq(schema.persons.id, schema.users.personId))
+      .leftJoin(schema.doctorProfiles, eq(schema.doctorProfiles.userId, schema.users.id))
+      .where(eq(schema.users.id, userId))
+      .limit(1);
+
+    const current = rows[0];
+    if (!current) {
+      throw new ApiError(404, "User not found", "not_found");
+    }
+
+    const isDoctor = Boolean(current.doctorProfileId);
+    if (isDoctor && !body.licenseNumber) {
+      throw new ApiError(400, "License number is required for doctors", "validation");
+    }
+
+    const doctorLicense = body.licenseNumber;
+    const nextLicense: string | null = isDoctor ? (doctorLicense ?? null) : (body.licenseNumber ?? null);
+    const oldLicense = isDoctor ? current.doctorLicenseNumber : current.staffLicenseNumber;
+    const now = new Date();
+    const oldValues = profileAuditValues({
+      firstName: current.firstName,
+      middleName: current.middleName,
+      lastName: current.lastName,
+      dateOfBirth: current.dateOfBirth,
+      gender: current.gender,
+      licenseNumber: oldLicense,
+    });
+    const newValues = profileAuditValues({
+      firstName: body.firstName,
+      middleName: body.middleName,
+      lastName: body.lastName,
+      dateOfBirth: body.dateOfBirth,
+      gender: body.gender,
+      licenseNumber: nextLicense,
+    });
+    const unchanged = (Object.keys(oldValues) as Array<keyof typeof oldValues>).every(
+      (key) => oldValues[key] === newValues[key],
+    );
+    if (unchanged) {
+      return c.json({ data: { ok: true } });
+    }
+
+    await db.transaction(async (tx) => {
+      await tx
+        .update(schema.persons)
+        .set({
+          firstName: body.firstName,
+          middleName: body.middleName,
+          lastName: body.lastName,
+          dateOfBirth: body.dateOfBirth,
+          gender: body.gender,
+          updatedAt: now,
+        })
+        .where(eq(schema.persons.id, current.personId));
+
+      if (isDoctor && current.doctorProfileId && doctorLicense) {
+        await tx
+          .update(schema.doctorProfiles)
+          .set({ licenseNumber: doctorLicense, updatedAt: now })
+          .where(eq(schema.doctorProfiles.id, current.doctorProfileId));
+      } else {
+        await tx
+          .update(schema.users)
+          .set({ licenseNumber: nextLicense, updatedAt: now })
+          .where(eq(schema.users.id, userId));
+      }
+
+      await writeAudit(tx, {
+        actorUserId: userId,
+        entityType: "user",
+        entityId: userId,
+        action: "updated",
+        oldValues,
+        newValues,
+      });
+    });
+
+    return c.json({ data: { ok: true } });
+  });
+
+  app.post("/me/photo", requireAuth(), async (c) => {
+    const db = c.get("db");
+    const userId = c.get("userId");
+    const body = await c.req.parseBody();
+    const { bytes, type } = await readProfilePhotoUpload(body.photo);
+
+    const rows = await db
+      .select({ profilePhotoPath: schema.users.profilePhotoPath })
+      .from(schema.users)
+      .where(eq(schema.users.id, userId))
+      .limit(1);
+    const current = rows[0];
+    if (!current) {
+      throw new ApiError(404, "User not found", "not_found");
+    }
+
+    const relativePath = await saveProfilePhoto(userId, bytes, type);
+    if (current.profilePhotoPath && current.profilePhotoPath !== relativePath) {
+      await deleteProfilePhotoFile(current.profilePhotoPath);
+    }
+
+    const now = new Date();
+    await db.transaction(async (tx) => {
+      await tx
+        .update(schema.users)
+        .set({ profilePhotoPath: relativePath, updatedAt: now })
+        .where(eq(schema.users.id, userId));
+      await writeAudit(tx, {
+        actorUserId: userId,
+        entityType: "user",
+        entityId: userId,
+        action: "updated",
+        oldValues: { profilePhoto: current.profilePhotoPath ? "present" : null },
+        newValues: { profilePhoto: "updated" },
+      });
+    });
+
+    return c.json({
+      data: { hasProfilePhoto: true, profilePhotoVersion: now.toISOString() },
+    });
+  });
+
+  app.get("/me/photo", requireAuth(), async (c) => {
+    const db = c.get("db");
+    const userId = c.get("userId");
+    const rows = await db
+      .select({ profilePhotoPath: schema.users.profilePhotoPath })
+      .from(schema.users)
+      .where(eq(schema.users.id, userId))
+      .limit(1);
+    const relativePath = rows[0]?.profilePhotoPath;
+    if (!relativePath) {
+      throw new ApiError(404, "Profile photo not found", "not_found");
+    }
+
+    try {
+      const bytes = await readFile(resolveProfilePhotoFile(relativePath));
+      return c.body(bytes, 200, {
+        "Content-Type": mimeForProfilePhotoPath(relativePath),
+        "Cache-Control": "private, no-cache",
+      });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+        throw new ApiError(404, "Profile photo not found", "not_found");
+      }
+      throw error;
+    }
+  });
+
+  app.delete("/me/photo", requireAuth(), async (c) => {
+    const db = c.get("db");
+    const userId = c.get("userId");
+    const rows = await db
+      .select({ profilePhotoPath: schema.users.profilePhotoPath })
+      .from(schema.users)
+      .where(eq(schema.users.id, userId))
+      .limit(1);
+    const current = rows[0];
+    if (!current) {
+      throw new ApiError(404, "User not found", "not_found");
+    }
+    if (!current.profilePhotoPath) {
+      throw new ApiError(404, "Profile photo not found", "not_found");
+    }
+
+    await deleteProfilePhotoFile(current.profilePhotoPath);
+    const now = new Date();
+    await db.transaction(async (tx) => {
+      await tx
+        .update(schema.users)
+        .set({ profilePhotoPath: null, updatedAt: now })
+        .where(eq(schema.users.id, userId));
+      await writeAudit(tx, {
+        actorUserId: userId,
+        entityType: "user",
+        entityId: userId,
+        action: "updated",
+        oldValues: { profilePhoto: "present" },
+        newValues: { profilePhoto: null },
+      });
+    });
+
+    return c.json({ data: { hasProfilePhoto: false, profilePhotoVersion: null } });
   });
 
   app.post("/doctor-profile", requireAuth(), zValidator("json", doctorOnboardingSchema), async (c) => {

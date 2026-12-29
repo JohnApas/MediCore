@@ -11,6 +11,7 @@ const FIELD_LABELS: Record<string, string> = {
   lastName: "last name",
   suffix: "suffix",
   dateOfBirth: "birthdate",
+  gender: "sex",
   mobileNumber: "contact number",
   email: "email address",
   addressLine1: "address",
@@ -57,6 +58,38 @@ function describeFields(values: Values): string {
   return "the demographics";
 }
 
+const GENDER_LABELS: Record<string, string> = { male: "Male", female: "Female" };
+
+function displayValue(field: string, value: unknown): string {
+  if (value == null || value === "") return "blank";
+  const raw = String(value);
+  if (field === "gender") return GENDER_LABELS[raw] ?? raw;
+  return raw;
+}
+
+/**
+ * "sex from Female to Male and last name from Santos to Reyes" when the entry logged
+ * values; field names only for entries recorded before values were logged.
+ */
+function describeChanges(values: Values): string {
+  if (Array.isArray(values.changes)) {
+    const clauses = values.changes
+      .filter((change): change is Values => change != null && typeof change === "object")
+      .filter((change) => typeof change.field === "string")
+      .map((change) => {
+        const field = change.field as string;
+        const label = FIELD_LABELS[field] ?? field;
+        return `${label} from ${displayValue(field, change.from)} to ${displayValue(field, change.to)}`;
+      });
+    if (clauses.length > 0) return joinClauses(clauses);
+  }
+  return describeFields(values);
+}
+
+function withQuote(summary: string, quote: string | null): string {
+  return quote ? `${summary}. Remarks: "${quote}"` : summary;
+}
+
 /** Plain-English summary of what the actor did to the patient, without the actor's name. */
 export function describePatientActivity(row: PatientActivityRow): string {
   const before = asValues(row.oldValues);
@@ -69,14 +102,19 @@ export function describePatientActivity(row: PatientActivityRow): string {
   }
 
   if (row.entityType === "demographic_request") {
-    const fields = describeFields(after);
-    if (row.action === "created") return `drafted a change to ${fields}`;
-    if (row.action === "updated") return `revised the draft change to ${fields}`;
-    if (row.action === "submitted") return "submitted the demographics change for approval";
-    if (row.action === "approved") return `approved the change to ${fields}`;
-    if (row.action === "denied") {
-      return row.reason ? `denied the change to ${fields}: "${row.reason}"` : `denied the change to ${fields}`;
+    const changes = describeChanges(after);
+    const remarks = text(after.remarks);
+    if (row.action === "created") return withQuote(`drafted a change to ${changes}`, remarks);
+    if (row.action === "updated") return withQuote(`revised the draft change to ${changes}`, remarks);
+    if (row.action === "submitted") {
+      const approver = text(after.approverName);
+      return approver
+        ? `sent the change to ${approver} for approval`
+        : "submitted the demographics change for approval";
     }
+    if (row.action === "applied") return withQuote(`changed ${changes}`, remarks);
+    if (row.action === "approved") return withQuote(`approved the change to ${changes}`, row.reason);
+    if (row.action === "denied") return withQuote(`denied the change to ${changes}`, row.reason);
   }
 
   if (row.entityType === "doctor_patient_relationship") {

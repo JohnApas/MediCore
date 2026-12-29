@@ -1,7 +1,7 @@
 ---
 module: icd10
 status: Implemented
-last_reviewed: 2026-11-28
+last_reviewed: 2026-12-29
 source: api/src/routes/icd10.ts, api/src/lib/icd10-policy.ts, src/app/icd10/
 ---
 
@@ -21,6 +21,7 @@ Search diagnosis codes; doctors create and maintain **local custom** codes, deac
 **API:** `GET /api/v1/icd10?q=&status=active&limit=50`
 
 Any authenticated user may search; optional `practiceId` validates membership.
+Results update as the user types, after a 250 ms pause.
 
 ### Seed (local dev)
 
@@ -32,8 +33,9 @@ Sample codes (`I10`, `E11.9`, …); idempotent per code.
 
 ### Add custom code (doctor)
 
-1. **Add custom code** → code, description, optional category/reason.
+1. **Add custom code** opens `Icd10NewModal` on `/app/icd10` → code, description, optional category/reason.
 2. `POST /icd10` → `source: local`, `is_custom: true`, change log + audit.
+3. The catalogue refreshes and the new code opens in the detail modal. `/app/icd10/new` redirects to `/app/icd10`.
 
 ### Maintain (doctor)
 

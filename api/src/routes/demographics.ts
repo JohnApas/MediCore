@@ -1,15 +1,19 @@
 import { zValidator } from "@hono/zod-validator";
-import { and, desc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import * as schema from "../db/schema.js";
 import { writeAudit } from "../lib/audit.js";
 import {
+  applyDemographicsVersion,
   assertAllowedDemographicPatch,
+  assertEligibleApprover,
   buildChangeItems,
+  changeAuditValues,
   getCurrentDemographicsVersion,
   mergeSnapshot,
-  resolveApproverDoctorId,
+  normalizeDemographicPatch,
+  requestAuditValues,
   versionRowToSnapshot,
   type DemographicSnapshot,
 } from "../lib/demographics.js";
@@ -21,28 +25,48 @@ import { ApiError } from "../lib/errors.js";
 import {
   assertCanMakePracticeChanges,
   assertPracticeAccess,
+  canEditDemographicsDirectly,
   canProposeDemographicChanges,
   canViewPatientInPractice,
 } from "../lib/permissions.js";
 import type { AuthBindings } from "../middleware/auth.js";
 import { requireAuth } from "../middleware/auth.js";
 
-const patchSchema = z.object({
+const valuesSchema = z.record(z.string(), z.union([z.string(), z.null()]));
+const remarksSchema = z.string().trim().min(1, "Remarks are required").max(2000);
+
+const createSchema = z.object({
   practiceId: z.string().uuid(),
-  changes: z.record(z.string(), z.union([z.string(), z.null()])).optional(),
-  proposedValues: z.record(z.string(), z.union([z.string(), z.null()])).optional(),
-  changeSummary: z.string().max(2000).optional(),
+  changes: valuesSchema.optional(),
+  proposedValues: valuesSchema.optional(),
+  changeSummary: remarksSchema,
+  approverDoctorId: z.string().uuid(),
+});
+
+const patchSchema = createSchema.extend({
+  approverDoctorId: z.string().uuid().optional(),
 });
 
 const submitSchema = z.object({
-  changeSummary: z.string().max(2000).optional(),
+  changeSummary: remarksSchema.optional(),
 });
+
+const directChangeSchema = z.object({
+  practiceId: z.string().uuid(),
+  baseDemographicsVersionId: z.string().uuid(),
+  proposedValues: valuesSchema,
+  changeSummary: remarksSchema,
+});
+
+function patchFromBody(body: { changes?: Record<string, string | null>; proposedValues?: Record<string, string | null> }) {
+  return normalizeDemographicPatch({ ...body.changes, ...body.proposedValues });
+}
 
 export function demographicsRoutes() {
   const app = new Hono<AuthBindings>();
   app.use("*", requireAuth());
 
-  app.post("/patients/:patientId/demographic-requests", zValidator("json", patchSchema), async (c) => {
+  app.post("/patients/:patientId/demographic-requests", zValidator("json", createSchema), async (c) => {
     const patientId = c.req.param("patientId");
     const body = c.req.valid("json");
     const db = c.get("db");
@@ -59,15 +83,15 @@ export function demographicsRoutes() {
 
     const currentVersion = await getCurrentDemographicsVersion(db, patientId);
     const base = versionRowToSnapshot(currentVersion);
-    const patch = { ...body.changes, ...body.proposedValues };
-    assertAllowedDemographicPatch(patch);
-    const proposed = mergeSnapshot(base, patch as Partial<DemographicSnapshot>);
+    const patch = patchFromBody(body);
+    assertAllowedDemographicPatch(patch, base);
+    const proposed = mergeSnapshot(base, patch);
     const items = buildChangeItems(base, proposed);
     if (items.length === 0) {
       throw new ApiError(400, "No demographic changes detected", "no_changes");
     }
 
-    const approverDoctorId = await resolveApproverDoctorId(db, body.practiceId, patientId);
+    const approver = await assertEligibleApprover(db, body.practiceId, patientId, body.approverDoctorId);
 
     const request = await db.transaction(async (tx) => {
       const [created] = await tx
@@ -76,11 +100,11 @@ export function demographicsRoutes() {
           patientId,
           practiceId: body.practiceId,
           submittedByUserId: userId,
-          assignedApproverDoctorId: approverDoctorId,
+          assignedApproverDoctorId: approver.doctorId,
           baseDemographicsVersionId: currentVersion.id,
           status: "draft",
           proposedValues: proposed,
-          changeSummary: body.changeSummary ?? null,
+          changeSummary: body.changeSummary,
         })
         .returning();
 
@@ -100,7 +124,12 @@ export function demographicsRoutes() {
         entityType: "demographic_request",
         entityId: created.id,
         action: "created",
-        newValues: { status: "draft", fieldCount: items.length, fields: items.map((item) => item.fieldName) },
+        newValues: {
+          status: "draft",
+          ...changeAuditValues(items, body.changeSummary),
+          approverDoctorId: approver.doctorId,
+          approverName: approver.displayName,
+        },
       });
 
       return created;
@@ -112,34 +141,6 @@ export function demographicsRoutes() {
       .where(eq(schema.patientDemographicChangeItems.changeRequestId, request.id));
 
     return c.json({ data: { request, items: changeItems, before: base, after: proposed } }, 201);
-  });
-
-  app.get("/patients/:patientId/demographic-requests", async (c) => {
-    const patientId = c.req.param("patientId");
-    const practiceId = c.req.query("practiceId");
-    if (!practiceId) {
-      throw new ApiError(400, "practiceId is required", "validation");
-    }
-
-    const db = c.get("db");
-    const userId = c.get("userId");
-    const access = await assertPracticeAccess(db, userId, practiceId);
-    if (!(await canViewPatientInPractice(db, access, patientId))) {
-      throw new ApiError(403, "Forbidden", "forbidden");
-    }
-
-    const requests = await db
-      .select()
-      .from(schema.patientDemographicChangeRequests)
-      .where(
-        and(
-          eq(schema.patientDemographicChangeRequests.patientId, patientId),
-          eq(schema.patientDemographicChangeRequests.practiceId, practiceId),
-        ),
-      )
-      .orderBy(desc(schema.patientDemographicChangeRequests.createdAt));
-
-    return c.json({ data: { requests } });
   });
 
   app.get("/demographic-requests/:requestId", async (c) => {
@@ -230,20 +231,28 @@ export function demographicsRoutes() {
       .limit(1);
     const base = baseVersion[0] ? versionRowToSnapshot(baseVersion[0]) : versionRowToSnapshot(await getCurrentDemographicsVersion(db, request.patientId));
 
-    const patch = { ...body.changes, ...body.proposedValues };
-    assertAllowedDemographicPatch(patch);
-    const proposed = mergeSnapshot(base, patch as Partial<DemographicSnapshot>);
+    const patch = patchFromBody(body);
+    assertAllowedDemographicPatch(patch, base);
+    const proposed = mergeSnapshot(base, patch);
     const items = buildChangeItems(base, proposed);
     if (items.length === 0) {
       throw new ApiError(400, "No demographic changes detected", "no_changes");
     }
+
+    const approver = await assertEligibleApprover(
+      db,
+      body.practiceId,
+      request.patientId,
+      body.approverDoctorId ?? request.assignedApproverDoctorId,
+    );
 
     const updated = await db.transaction(async (tx) => {
       const [row] = await tx
         .update(schema.patientDemographicChangeRequests)
         .set({
           proposedValues: proposed,
-          changeSummary: body.changeSummary ?? request.changeSummary,
+          changeSummary: body.changeSummary,
+          assignedApproverDoctorId: approver.doctorId,
           updatedAt: new Date(),
         })
         .where(eq(schema.patientDemographicChangeRequests.id, requestId))
@@ -269,7 +278,11 @@ export function demographicsRoutes() {
         entityType: "demographic_request",
         entityId: requestId,
         action: "updated",
-        newValues: { fieldCount: items.length, fields: items.map((item) => item.fieldName) },
+        newValues: {
+          ...changeAuditValues(items, body.changeSummary),
+          approverDoctorId: approver.doctorId,
+          approverName: approver.displayName,
+        },
       });
 
       return row;
@@ -321,15 +334,23 @@ export function demographicsRoutes() {
       throw new ApiError(400, "Request has no changes", "no_changes");
     }
 
+    const approver = await assertEligibleApprover(
+      db,
+      practiceId,
+      request.patientId,
+      request.assignedApproverDoctorId,
+    );
+
     const current = await getCurrentDemographicsVersion(db, request.patientId);
     const isStale = current.id !== request.baseDemographicsVersionId;
+    const remarks = body.changeSummary ?? request.changeSummary;
 
     const [updated] = await db
       .update(schema.patientDemographicChangeRequests)
       .set({
         status: "for_approval",
         submittedAt: new Date(),
-        changeSummary: body.changeSummary ?? request.changeSummary,
+        changeSummary: remarks,
         updatedAt: new Date(),
       })
       .where(eq(schema.patientDemographicChangeRequests.id, requestId))
@@ -342,11 +363,120 @@ export function demographicsRoutes() {
       entityType: "demographic_request",
       entityId: requestId,
       action: "submitted",
-      newValues: { status: "for_approval", isStale },
+      newValues: {
+        status: "for_approval",
+        isStale,
+        ...(await requestAuditValues(db, requestId, remarks)),
+        approverDoctorId: approver.doctorId,
+        approverName: approver.displayName,
+      },
     });
 
     return c.json({ data: { request: updated, isStale } });
   });
+
+  app.post(
+    "/patients/:patientId/demographic-changes",
+    zValidator("json", directChangeSchema),
+    async (c) => {
+      const patientId = c.req.param("patientId");
+      const body = c.req.valid("json");
+      const db = c.get("db");
+      const userId = c.get("userId");
+
+      const access = await assertPracticeAccess(db, userId, body.practiceId);
+      const doctorId = access.doctorProfileId;
+      if (!doctorId || !(await canEditDemographicsDirectly(db, access, patientId))) {
+        throw new ApiError(
+          403,
+          "Only a doctor actively linked to this patient can change demographics without approval",
+          "forbidden",
+        );
+      }
+
+      const result = await db.transaction(async (tx) => {
+        const [profile] = await tx
+          .select({ currentId: schema.patientProfiles.currentDemographicsVersionId })
+          .from(schema.patientProfiles)
+          .where(eq(schema.patientProfiles.id, patientId))
+          .for("update")
+          .limit(1);
+        if (!profile) {
+          throw new ApiError(404, "Patient not found", "not_found");
+        }
+        if (profile.currentId !== body.baseDemographicsVersionId) {
+          throw new ApiError(
+            409,
+            "Demographics changed since you opened the form. Reload and try again.",
+            "stale_base_version",
+          );
+        }
+
+        const [baseRow] = await tx
+          .select()
+          .from(schema.patientDemographicsVersions)
+          .where(eq(schema.patientDemographicsVersions.id, body.baseDemographicsVersionId))
+          .limit(1);
+        const base = versionRowToSnapshot(baseRow);
+        const patch = patchFromBody(body);
+        assertAllowedDemographicPatch(patch, base);
+        const proposed = mergeSnapshot(base, patch);
+        const items = buildChangeItems(base, proposed);
+        if (items.length === 0) {
+          throw new ApiError(400, "No demographic changes detected", "no_changes");
+        }
+
+        const version = await applyDemographicsVersion(tx, patientId, proposed, userId);
+        const now = new Date();
+
+        const [request] = await tx
+          .insert(schema.patientDemographicChangeRequests)
+          .values({
+            patientId,
+            practiceId: body.practiceId,
+            submittedByUserId: userId,
+            assignedApproverDoctorId: doctorId,
+            baseDemographicsVersionId: body.baseDemographicsVersionId,
+            status: "approved",
+            proposedValues: proposed,
+            changeSummary: body.changeSummary,
+            submittedAt: now,
+            reviewedByUserId: userId,
+            reviewedAt: now,
+            resultingVersionId: version.id,
+          })
+          .returning();
+
+        await tx.insert(schema.patientDemographicChangeItems).values(
+          items.map((item) => ({
+            changeRequestId: request.id,
+            fieldName: item.fieldName,
+            oldValue: item.oldValue,
+            newValue: item.newValue,
+          })),
+        );
+
+        await writeAudit(tx, {
+          actorUserId: userId,
+          practiceId: body.practiceId,
+          patientId,
+          entityType: "demographic_request",
+          entityId: request.id,
+          action: "applied",
+          newValues: {
+            status: "approved",
+            resultingVersionId: version.id,
+            versionNumber: version.versionNumber,
+            ...changeAuditValues(items, body.changeSummary),
+          },
+        });
+
+        return { request, version };
+      });
+
+      return c.json({ data: result }, 201);
+    },
+  );
 
   return app;
 }

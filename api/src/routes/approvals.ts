@@ -5,10 +5,9 @@ import { z } from "zod";
 import * as schema from "../db/schema.js";
 import { writeAudit } from "../lib/audit.js";
 import {
-  changedFieldNames,
+  applyDemographicsVersion,
   getCurrentDemographicsVersion,
-  snapshotToVersionInsert,
-  syncPersonFromVersion,
+  requestAuditValues,
   type DemographicSnapshot,
 } from "../lib/demographics.js";
 import { canDoctorDecideDemographic } from "../lib/demographic-policy.js";
@@ -168,28 +167,7 @@ export function approvalsRoutes() {
         throw new ApiError(409, "Request is no longer pending approval", "concurrent_update");
       }
 
-      const maxVersion = await tx
-        .select({ versionNumber: schema.patientDemographicsVersions.versionNumber })
-        .from(schema.patientDemographicsVersions)
-        .where(eq(schema.patientDemographicsVersions.patientId, request.patientId))
-        .orderBy(desc(schema.patientDemographicsVersions.versionNumber))
-        .limit(1);
-      const nextVersion = (maxVersion[0]?.versionNumber ?? 0) + 1;
-
-      const [newVersion] = await tx
-        .insert(schema.patientDemographicsVersions)
-        .values(snapshotToVersionInsert(request.patientId, nextVersion, proposed, userId))
-        .returning();
-
-      await tx
-        .update(schema.patientProfiles)
-        .set({
-          currentDemographicsVersionId: newVersion.id,
-          updatedAt: new Date(),
-        })
-        .where(eq(schema.patientProfiles.id, request.patientId));
-
-      await syncPersonFromVersion(tx, request.patientId, newVersion);
+      const newVersion = await applyDemographicsVersion(tx, request.patientId, proposed, userId);
 
       const [approved] = await tx
         .update(schema.patientDemographicChangeRequests)
@@ -213,8 +191,8 @@ export function approvalsRoutes() {
         action: "approved",
         newValues: {
           resultingVersionId: newVersion.id,
-          versionNumber: nextVersion,
-          fields: await changedFieldNames(tx, requestId),
+          versionNumber: newVersion.versionNumber,
+          ...(await requestAuditValues(tx, requestId, request.changeSummary)),
         },
         reason: reason ?? null,
       });
@@ -264,7 +242,7 @@ export function approvalsRoutes() {
         entityType: "demographic_request",
         entityId: requestId,
         action: "denied",
-        newValues: { fields: await changedFieldNames(db, requestId) },
+        newValues: await requestAuditValues(db, requestId, request.changeSummary),
         reason: body.reason,
       });
 

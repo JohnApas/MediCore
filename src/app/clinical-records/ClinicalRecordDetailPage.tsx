@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { BackLink } from "@/components/atoms/back-link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -191,22 +192,26 @@ export function ClinicalRecordDetailPage() {
     setIcdQuery("");
   }
 
+  const backTo = isCreate
+    ? `/app/patients/${patientId}/clinical-records`
+    : record
+      ? `/app/patients/${record.patientId}/clinical-records`
+      : "/app/patients";
+
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">{isCreate ? "New clinical record" : "Clinical record"}</h1>
-          {record && (
-            <p className="text-sm text-muted-foreground">
-              {record.recordType} · {record.status}
-            </p>
-          )}
+        <div className="flex items-center gap-3">
+          <BackLink to={backTo} label="Back to records" />
+          <div>
+            <h1 className="text-2xl font-semibold">{isCreate ? "New clinical record" : "Clinical record"}</h1>
+            {record && (
+              <p className="text-sm text-muted-foreground">
+                {record.recordType} · {record.status}
+              </p>
+            )}
+          </div>
         </div>
-        {record && (
-          <Button asChild size="sm" variant="secondary">
-            <Link to={`/app/patients/${record.patientId}/clinical-records`}>All records</Link>
-          </Button>
-        )}
       </div>
 
       <Card>

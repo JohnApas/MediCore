@@ -27,6 +27,7 @@ const schema = z
     email: z.string().email("Enter a valid email address"),
     password: z.string().min(10, "Password must be at least 10 characters"),
     firstName: z.string().min(1, "First name is required"),
+    middleName: z.string().max(120).optional(),
     lastName: z.string().min(1, "Last name is required"),
     birthMonth: z.string().min(1, "Select your birth month"),
     birthDay: z.string().min(1, "Select your birth day"),
@@ -43,6 +44,18 @@ const schema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: "License number is required for doctors",
+        path: ["licenseNumber"],
+      });
+    }
+    if (
+      val.accountType === "staff" &&
+      val.licenseNumber &&
+      val.licenseNumber.trim().length > 0 &&
+      val.licenseNumber.trim().length < 3
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "License number must be at least 3 characters",
         path: ["licenseNumber"],
       });
     }
@@ -66,6 +79,7 @@ export function RegisterPage() {
     email: "",
     password: "",
     firstName: "",
+    middleName: "",
     lastName: "",
     birthMonth: "",
     birthDay: "",
@@ -82,11 +96,18 @@ export function RegisterPage() {
 
   const mutation = useMutation({
     mutationFn: (values: z.infer<typeof schema>) => {
-      const { licenseNumber, birthMonth, birthDay, birthYear, ...fields } = values;
-      const rest = { ...fields, dateOfBirth: toIsoDate(birthYear, birthMonth, birthDay) };
+      const { licenseNumber, middleName, birthMonth, birthDay, birthYear, ...fields } = values;
+      const rest = {
+        ...fields,
+        middleName: middleName?.trim() || undefined,
+        dateOfBirth: toIsoDate(birthYear, birthMonth, birthDay),
+      };
+      const trimmedLicense = licenseNumber?.trim();
       const config = getRegistrationAccountType(values.accountType);
       const json =
-        config?.requiresLicense && licenseNumber ? { ...rest, licenseNumber } : rest;
+        (config?.requiresLicense || values.accountType === "staff") && trimmedLicense
+          ? { ...rest, licenseNumber: trimmedLicense }
+          : rest;
       return apiRequest<{ userId: string; email: string }>("/api/v1/auth/register", {
         method: "POST",
         json,
@@ -146,6 +167,11 @@ export function RegisterPage() {
                 <Input id="lastName" aria-invalid={Boolean(errors.lastName)} {...form.register("lastName")} />
                 <FieldError message={errors.lastName?.message} />
               </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="middleName">Middle name</Label>
+              <Input id="middleName" aria-invalid={Boolean(errors.middleName)} {...form.register("middleName")} />
+              <FieldError message={errors.middleName?.message} />
             </div>
             <fieldset className="space-y-2">
               <legend className="text-sm font-medium leading-none">
@@ -231,9 +257,11 @@ export function RegisterPage() {
               </p>
               <FieldError message={errors.password?.message} />
             </div>
-            {selectedAccountType?.requiresLicense && (
+            {(selectedAccountType?.requiresLicense || accountType === "staff") && (
               <div className="space-y-2">
-                <Label htmlFor="licenseNumber" required>PRC license number</Label>
+                <Label htmlFor="licenseNumber" required={Boolean(selectedAccountType?.requiresLicense)}>
+                  PRC license number
+                </Label>
                 <Input
                   id="licenseNumber"
                   aria-invalid={Boolean(errors.licenseNumber)}

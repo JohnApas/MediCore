@@ -17,7 +17,7 @@ Patient identities, practice-scoped directory, registration with **initial appro
 
 ### Directory
 
-`GET /practices/:practiceId/patients` — doctors see linked patients; staff see patients with any active relationship in the practice.
+`GET /practices/:practiceId/patients` — doctors see linked patients; staff see patients with any active relationship in the practice. Each row carries the current demographics name (`firstName`, `middleName`, `lastName`), `gender`, `dateOfBirth`, `mobileNumber`, and address (`addressLine1`, `cityMunicipality`, `province`) plus `patientNumber` and `patientStatus`.
 
 Query: `q` (name, patient number, or mobile), `status`, `recent=1` (created in the last 30 days), `limit` (default 25, max 100), `offset`. Response includes `total`.
 
@@ -26,15 +26,23 @@ Query: `q` (name, patient number, or mobile), `status`, `recent=1` (created in t
 1. Register patient in active practice.
 2. Transaction: `person`, `patient_profiles`, demographics v1 (pre-approved), default doctor–patient relationship.
 
-Required body fields: `firstName`, `middleName`, `lastName`, `gender` (`male` | `female`, labelled **Sex** in the UI, stored on `persons.gender`), `addressLine1`, `dateOfBirth` (`YYYY-MM-DD`), `email`, `mobileNumber` (labelled **Contact number**). Missing or invalid → **400**.
+Required body fields: `firstName`, `middleName`, `lastName`, `gender` (`male` | `female`, labelled **Sex** in the UI, stored on demographics version 1 and `persons.gender`), `addressLine1`, `dateOfBirth` (`YYYY-MM-DD`), `email`, `mobileNumber` (labelled **Contact number**). Missing or invalid → **400**.
 
 Optional: `suffix`, `cityMunicipality`, `province`, `relationshipType`, `linkDoctorId` (when multiple doctors in practice).
-
-`GET /patients/:patientId` returns `patient.gender`.
 
 ### Overview
 
 `GET /patients/:patientId?practiceId=` — demographics snapshot + relationships. Without access → **403** (not empty shell).
+
+`patient.gender` and `demographics.gender` come from the current demographics
+version. The response also carries, for the caller:
+
+- `demographicsEditMode`: `direct` (doctor with their own active link; changes
+  apply immediately), `draft` (staff, or a doctor without an active link; goes
+  through approval), or `none` (pharmacist only, or staff of an inactive
+  practice).
+- `demographicsApprovers`: `[{ doctorId, displayName, isPrimary }]`, the doctors
+  a `draft` request can go to. Empty unless the mode is `draft`.
 
 ### Log trail
 
@@ -42,7 +50,7 @@ Optional: `suffix`, `cityMunicipality`, `province`, `relationshipType`, `linkDoc
 
 Visibility matches the audit log: doctors see every entry; staff see only their own. No patient access → **403**.
 
-Demographic `created` / `updated` / `approved` / `denied` audit rows store the changed field names in `newValues.fields`; older rows without it fall back to "N fields".
+Demographic audit rows store `newValues.changes` (`[{ field, from, to }]`) and the requester's `remarks`, so summaries read like `changed sex from Female to Male and last name from Santos to Reyes: "Typo at registration"` or `sent the change to Dr. Ana Cruz for approval`. Approve and deny lines quote the doctor's reason, not the requester's remarks. Older rows without `changes` fall back to field names (`newValues.fields`), then to "N fields".
 
 There is no delete-patient feature yet, so nothing is logged for deletes.
 
@@ -99,6 +107,15 @@ Demographics, medical history, clinical records (doctor-only downstream).
 | `npm run test:api` | `describePatientActivity` sentences (`patient-activity.test.ts`) |
 | `npm run smoke` | Register + overview + patient log trail |
 | `npm run smoke:security` | Cross-practice denial |
+| `npm run test:e2e:patients` | Playwright E2E regression: directory, registration, detail, demographics edit, link doctor |
+
+### Playwright E2E test files
+
+- `playwright-tests/patients/patient-directory.spec.ts` — List view, search, filters
+- `playwright-tests/patients/patient-registration.spec.ts` — Form validation, duplicates
+- `playwright-tests/patients/patient-detail.spec.ts` — Profile, relationships, log trail
+- `playwright-tests/patients/demographics-edit.spec.ts` — Doctor direct edit, staff draft mode
+- `playwright-tests/patients/link-doctor.spec.ts` — Doctor–patient relationship management
 
 ## Implementation notes
 

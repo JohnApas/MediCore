@@ -10,14 +10,14 @@ import { PracticeStaffPage } from "@/app/practices/PracticeStaffPage";
 import { PatientListPage } from "@/app/patients/PatientListPage";
 import { PatientDetailPage } from "@/app/patients/PatientDetailPage";
 import { AccountSettingsPage } from "@/app/settings/AccountSettingsPage";
+import { AccountPracticesLayout } from "@/app/settings/AccountPracticesLayout";
+import { InvitationsRedirect } from "@/app/auth/InvitationsRedirect";
 import { DemographicApprovalReviewPage } from "@/app/approvals/DemographicApprovalReviewPage";
 import { DemographicApprovalsInboxPage } from "@/app/approvals/DemographicApprovalsInboxPage";
 import { Icd10DetailPage } from "@/app/icd10/Icd10DetailPage";
-import { Icd10NewPage } from "@/app/icd10/Icd10NewPage";
 import { Icd10SearchPage } from "@/app/icd10/Icd10SearchPage";
 import { PatientDemographicsEditPage } from "@/app/patients/PatientDemographicsEditPage";
 import { PatientLinkDoctorPage } from "@/app/patients/PatientLinkDoctorPage";
-import { PatientMedicalHistoryPage } from "@/app/patients/PatientMedicalHistoryPage";
 import { ClinicalRecordsListPage } from "@/app/clinical-records/ClinicalRecordsListPage";
 import { ClinicalRecordDetailPage } from "@/app/clinical-records/ClinicalRecordDetailPage";
 import { AuditLogsPage } from "@/app/audit/AuditLogsPage";
@@ -49,28 +49,31 @@ export function AppRouter() {
             </RequireAuth>
           }
         >
-          <Route index element={<Navigate to="/app/practices" replace />} />
-          <Route path="practices" element={<PracticeListPage />} />
-          <Route path="invitations" element={<Navigate to="/app/practices" replace />} />
+          <Route index element={<Navigate to="/app/dashboard" replace />} />
+          <Route path="invitations" element={<InvitationsRedirect />} />
           <Route path="practices/new" element={<Navigate to="/app/practices" replace />} />
           <Route path="practices/:practiceId/staff" element={<PracticeStaffPage />} />
           <Route path="practices/:practiceId/settings" element={<Navigate to="/app/practices" replace />} />
+          <Route path="settings" element={<Navigate to="/app/account" replace />} />
+          <Route element={<AccountPracticesLayout />}>
+            <Route path="practices" element={<PracticeListPage />} />
+            <Route path="account" element={<AccountSettingsPage />} />
+          </Route>
           <Route path="patients" element={<PatientListPage />} />
           <Route path="patients/new" element={<Navigate to="/app/patients" replace />} />
           <Route path="patients/:patientId" element={<PatientDetailPage />} />
           <Route path="patients/:patientId/demographics/edit" element={<PatientDemographicsEditPage />} />
           <Route path="patients/:patientId/link-doctor" element={<PatientLinkDoctorPage />} />
-          <Route path="patients/:patientId/medical-history" element={<PatientMedicalHistoryPage />} />
+          {/* Medical history is now a modal on PatientDetailPage */}
           <Route path="patients/:patientId/clinical-records" element={<ClinicalRecordsListPage />} />
           <Route path="patients/:patientId/clinical-records/new" element={<ClinicalRecordDetailPage />} />
           <Route path="clinical-records/:recordId" element={<ClinicalRecordDetailPage />} />
           <Route path="approvals/demographics" element={<DemographicApprovalsInboxPage />} />
           <Route path="approvals/demographics/:requestId" element={<DemographicApprovalReviewPage />} />
           <Route path="icd10" element={<Icd10SearchPage />} />
-          <Route path="icd10/new" element={<Icd10NewPage />} />
+          <Route path="icd10/new" element={<Navigate to="/app/icd10" replace />} />
           <Route path="icd10/:codeId" element={<Icd10DetailPage />} />
           <Route path="audit" element={<AuditLogsPage />} />
-          <Route path="settings" element={<AccountSettingsPage />} />
           <Route path="dashboard" element={<PatientDashboardPage />} />
           <Route path="appointments" element={<PatientAppointmentsPage />} />
           <Route path="results" element={<PatientResultsPage />} />

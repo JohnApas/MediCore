@@ -126,6 +126,7 @@ async function main() {
       practiceId: practiceAId,
       changes: { cityMunicipality: "Quezon City" },
       changeSummary: "Security smoke city",
+      approverDoctorId: data(await api("GET", "/api/v1/auth/me")).user.doctorProfile.id,
     },
     expectStatus: 201,
   });

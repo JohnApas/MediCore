@@ -1,6 +1,6 @@
-import { Navigate } from "react-router-dom";
+import { InvitationsRedirect } from "@/app/auth/InvitationsRedirect";
 
-/** Legacy path — invitations are accepted in-app on `/app/practices`. */
+/** Legacy path — staff accept invitations from Approvals. */
 export function AcceptInvitePage() {
-  return <Navigate to="/app/practices" replace />;
+  return <InvitationsRedirect />;
 }

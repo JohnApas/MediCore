@@ -22,9 +22,10 @@ so agents do not re-litigate defaults on every task.
 
 | Rule | Behavior |
 | --- | --- |
-| Approval scope | All field changes use draft → submit → doctor approve/deny |
+| Approval scope | Staff changes use draft → submit → doctor approve/deny. A doctor with an active link to the patient applies changes directly (2026-12-28, [design](../design/2026-12-28-direct-doctor-demographic-edits-design.md)) |
+| Remarks | Required on every demographic change, doctor or staff (2026-12-28) |
 | Self-approval | Staff cannot approve; doctors use assigned-approver rules |
-| Multi-doctor patients | Approver is doctor assigned on the request for that practice |
+| Multi-doctor patients | Staff choose the approver from doctors of the current practice who are actively linked to the patient, primary or not (2026-12-28; was: system assigned the primary doctor) |
 | Membership revoked | Requests are not auto-cancelled in MVP (documented gap) |
 
 ## ICD-10

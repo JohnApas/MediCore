@@ -1,7 +1,7 @@
 ---
 module: staff
 status: Implemented
-last_reviewed: 2026-12-28
+last_reviewed: 2026-12-29
 source: api/src/routes/staff.ts, src/app/practices/PracticeStaffPage.tsx, src/app/practices/EditStaffRolesDialog.tsx, src/app/practices/PendingInvitationsCard.tsx
 ---
 
@@ -75,9 +75,11 @@ restores access.
 
 ### Accept / decline (staff)
 
-1. Staff signs in with the invited email → **Practices** (`/app/practices`) → **Practice invitations**
-   card to the right of their practice list (`PendingInvitationsCard`). `/app/invitations` redirects there.
-   Accepting makes the joined practice active and stays on the page.
+1. Staff signs in with the invited email → **Approvals** in the top bar → invitation list
+   (`PendingInvitationsCard` inside `StaffApprovalsModal`). `/app/invitations` and
+   `/app/invite/accept` open that modal. Accepting makes the joined practice active.
+   Invitations are not shown on the Practices tab. An empty staff Approvals inbox
+   uses the same inbox icon and **Inbox is clear.** line as doctor Approvals.
 2. `GET /invitations/mine?limit=&cursor=` lists open (not accepted, not revoked, not
    expired) invites for their account email, newest first, one page at a time —
    `limit` 1–50 (default 10; larger → 400), `cursor` = previous page's `nextCursor`
@@ -157,3 +159,4 @@ Invitation fails: email must match registered staff user. Staff must register or
 - `api/src/routes/staff.ts`
 - `api/src/lib/practice-staff-roles.ts` — `practiceStaffRolesSchema`, `normalizeRoles`
 - `src/app/practices/EditStaffRolesDialog.tsx` — Edit roles pop-up and shared role checkboxes
+- `src/components/organisms/staff-approvals-modal.tsx` — staff Approvals modal for pending invitations

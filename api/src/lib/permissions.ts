@@ -197,6 +197,44 @@ export function canProposeDemographicChanges(access: PracticeAccess): boolean {
   return hasAnyStaffRole(access, ["secretary", "nurse", "encoder"]);
 }
 
+/**
+ * Doctors apply demographic changes without approval only through their own
+ * `active` link to the patient in this practice. A pending link is not enough.
+ */
+export async function canEditDemographicsDirectly(
+  db: PostgresJsDatabase<typeof schema>,
+  access: PracticeAccess,
+  patientId: string,
+): Promise<boolean> {
+  if (!access.asDoctor || !access.doctorProfileId) return false;
+  const rel = await db
+    .select({ id: schema.doctorPatientRelationships.id })
+    .from(schema.doctorPatientRelationships)
+    .where(
+      and(
+        eq(schema.doctorPatientRelationships.practiceId, access.practiceId),
+        eq(schema.doctorPatientRelationships.patientId, patientId),
+        eq(schema.doctorPatientRelationships.doctorId, access.doctorProfileId),
+        eq(schema.doctorPatientRelationships.status, "active"),
+      ),
+    )
+    .limit(1);
+  return rel.length > 0;
+}
+
+export type DemographicsEditMode = "direct" | "draft" | "none";
+
+/** Which demographics edit path the caller gets for a patient they can already view. */
+export async function resolveDemographicsEditMode(
+  db: PostgresJsDatabase<typeof schema>,
+  access: PracticeAccess,
+  patientId: string,
+): Promise<DemographicsEditMode> {
+  if (await canEditDemographicsDirectly(db, access, patientId)) return "direct";
+  if (canProposeDemographicChanges(access) && canMakePracticeChanges(access)) return "draft";
+  return "none";
+}
+
 export async function assertDoctorProfileForUser(
   db: PostgresJsDatabase<typeof schema>,
   userId: string,

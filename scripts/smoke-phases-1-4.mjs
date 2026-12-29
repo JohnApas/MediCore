@@ -146,11 +146,20 @@ async function main() {
   const patientId = data(patient).patient.id;
   ok("register patient");
 
+  const staffView = data(await api("GET", `/api/v1/patients/${patientId}?practiceId=${practiceId}`));
+  if (staffView.demographicsEditMode !== "draft") throw new Error("Staff should get the approval path");
+  const approver = staffView.demographicsApprovers?.[0];
+  if (staffView.demographicsApprovers?.length !== 1 || !approver?.isPrimary) {
+    throw new Error(`Expected the practice doctor as the only approver: ${JSON.stringify(staffView.demographicsApprovers)}`);
+  }
+  ok("staff sees the practice doctor as approver");
+
   const demoReq = await api("POST", `/api/v1/patients/${patientId}/demographic-requests`, {
     json: {
       practiceId,
       changes: { mobileNumber: "09179999999" },
       changeSummary: "Smoke test mobile update",
+      approverDoctorId: approver.doctorId,
     },
     expectStatus: 201,
   });
@@ -189,12 +198,31 @@ async function main() {
   }
   ok("approved demographics on patient");
 
+  const doctorView = data(patientAfter);
+  if (doctorView.demographicsEditMode !== "direct") throw new Error("Linked doctor should edit directly");
+  await api("POST", `/api/v1/patients/${patientId}/demographic-changes`, {
+    json: {
+      practiceId,
+      baseDemographicsVersionId: doctorView.demographics.id,
+      proposedValues: { gender: "male", lastName: "Reyes" },
+      changeSummary: "Typo at registration",
+    },
+    expectStatus: 201,
+  });
+  const afterDirect = data(await api("GET", `/api/v1/patients/${patientId}?practiceId=${practiceId}`));
+  if (afterDirect.patient.gender !== "male" || afterDirect.demographics.lastName !== "Reyes") {
+    throw new Error("Doctor's direct edit not applied");
+  }
+  ok("doctor direct edit of sex and last name");
+
   const trail = await api("GET", `/api/v1/patients/${patientId}/activity?practiceId=${practiceId}`);
   const summaries = data(trail).entries.map((entry) => `${entry.actorName} ${entry.summary}`);
   for (const expected of [
     "Smoke Staff registered the patient as",
-    "Smoke Staff drafted a change to contact number",
-    "Dr. Smoke Doctor approved the change to contact number",
+    'Smoke Staff drafted a change to contact number from 09171234567 to 09179999999: "Smoke test mobile update"',
+    "Smoke Staff sent the change to Dr. Smoke Doctor for approval",
+    'Dr. Smoke Doctor approved the change to contact number from 09171234567 to 09179999999: "Smoke approve"',
+    'Dr. Smoke Doctor changed last name from Patient to Reyes and sex from Female to Male: "Typo at registration"',
   ]) {
     if (!summaries.some((line) => line.startsWith(expected))) {
       throw new Error(`Patient log trail missing "${expected}": ${JSON.stringify(summaries)}`);

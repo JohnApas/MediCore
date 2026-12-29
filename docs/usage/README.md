@@ -17,6 +17,8 @@ Agents driving the UI should follow usage guides only (no API/DB shortcuts unles
 | Area | Doc | URL (local) |
 | --- | --- | --- |
 | Access & smoke | [00-access.md](00-access.md) | http://localhost:5173 |
+| Dashboard | (welcome card after sign-in) | `/app/dashboard` |
+| Account | (circle in the top bar) | `/app/account` |
 | Practices | [practices.md](practices/practices.md) | `/app/practices` |
 | Patients | [patients.md](patients/patients.md) | `/app/patients` |
 | Demographics approval | [demographics.md](demographics/demographics.md) | `/app/patients/:id/demographics/edit` |

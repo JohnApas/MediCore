@@ -1,7 +1,7 @@
 ---
 module: audit
 status: Implemented
-last_reviewed: 2026-11-28
+last_reviewed: 2026-12-29
 source: api/src/lib/audit.ts, api/src/routes/audit.ts
 ---
 
@@ -26,8 +26,9 @@ Route handlers call `writeAudit` inside transactions for creates, approvals, cli
 2. API resolves scope: doctors → full practice log; staff → `actorUserId = self` only.
 3. Optional filters: `patientId`, `entityType`, cursor `before`, `limit`.
 4. Search itself writes `audit_log.searched`.
-5. UI: **Audit** in the app shell. Doctors see the practice log; staff see their own actions. Patient profiles show a **Log trail** card (registration, demographic changes, doctor links) via `GET /patients/:patientId/activity` — see [patients module](../patients/module.md#log-trail). Same rule: staff see only their own rows.
-6. Practice setup and team rows are also shown as plain-English sentences (actor name, practice, time) in the **Log trail** card on `/app/practices` via `GET /practice-activity` — see [practices module](../practices/module.md#log-trail). Same rule: staff see only their own rows.
+5. UI: **Audit** in the app shell. Doctors see the practice log; staff see their own actions. Filters apply on change; a partial patient id sends no request. The **Activity** list loads 25 entries at a time with infinite scroll using `nextBefore`. Patient profiles show a **Log trail** card (registration, demographic changes, doctor links) via `GET /patients/:patientId/activity` — see [patients module](../patients/module.md#log-trail). Same rule: staff see only their own rows.
+6. Practice setup and team rows are also shown as plain-English sentences (actor name, practice, time) in the **Log trail** card on the **Practices** tab (`/app/practices`) via `GET /practice-activity` — see [practices module](../practices/module.md#log-trail). Same rule: staff see only their own rows.
+7. Profile Save, photo upload, and photo remove write `user` / `updated`. Account shows those rows in a **Log trail** via `GET /profile-activity`. The list is the signed-in user's own rows only. Sentences name the actor, the changed field or picture, and the time. Old and new values are omitted. Registration `created` rows stay out.
 
 ## Business rules
 
